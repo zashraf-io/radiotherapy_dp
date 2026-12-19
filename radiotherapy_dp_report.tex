@@ -1,0 +1,273 @@
+\documentclass[10pt, twocolumn]{article}
+
+% ============================================================================
+% IEEE-Style 2-Column Overleaf Template (Zero External .cls Dependencies)
+% Compiles cleanly on both Overleaf (pdfLaTeX / LuaLaTeX) and PDF Canvas.
+% Course: SBEG 207 -- Introduction to Algorithms (Cairo University SBME)
+% Project: Optimal Radiotherapy Fractionation & Organ Toxicity Control via DP
+% ============================================================================
+
+\usepackage[a4paper, top=18mm, bottom=20mm, left=16mm, right=16mm, columnsep=6.5mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath, amssymb, mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{hyperref}
+
+% Disable awkward hyphenation across narrow 2-column lines
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% Vertical spacing tuned for crisp academic 2-column readability
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\parindent}{1em}
+
+% Calm Navy & Sky-Blue Academic Palette
+\definecolor{ieeenavy}{RGB}{20, 54, 93}
+\definecolor{todoborder}{RGB}{49, 134, 255}
+\definecolor{todobg}{RGB}{241, 247, 255}
+\definecolor{figbg}{RGB}{248, 250, 252}
+\definecolor{mutedtext}{RGB}{90, 100, 115}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=ieeenavy,
+  citecolor=ieeenavy,
+  urlcolor=todoborder,
+  pdftitle={Optimal Radiotherapy Fractionation and Organ Toxicity Control using Dynamic Programming}
+}
+
+% IEEE-style Roman Section & Alphabetic Subsection Numbering
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+
+% Subtle running header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}SBEG 207: Introduction to Algorithms --- Biomedical Dynamic Programming Project}
+\fancyhead[R]{\footnotesize\color{mutedtext}Cairo University SBME}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Reusable Teammate Placeholder Box (Delete this call once your section is written)
+\newcommand{\membertodo}[2]{%
+  \vspace{4pt}\noindent\fcolorbox{todoborder}{todobg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \vspace{2pt}\footnotesize\textbf{\color{ieeenavy}\{#1 --- PLACEHOLDER\}} #2\vspace{2pt}%
+    }%
+  }\vspace{4pt}%
+}
+
+% Reusable Figure Placeholder Box (Replace with \includegraphics[width=\linewidth]{fig.png})
+\newcommand{\figplaceholder}[2]{%
+  \noindent\fcolorbox{mutedtext}{figbg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \centering\vspace{16pt}%
+      \footnotesize\textbf{\color{ieeenavy}#1}\\\vspace{4pt}%
+      \color{mutedtext}\textit{#2}%
+      \vspace{16pt}%
+    }%
+  }%
+}
+
+% Full-width title/author block macro (avoids square-bracket parsing issues inside \twocolumn[...])
+\newcommand{\makeieeetitleblock}{%
+  \begin{center}
+    {\LARGE\bfseries Optimal Radiotherapy Fractionation and Organ Toxicity Control\\using Bottom-Up Dynamic Programming\par}
+    \vspace{6pt}
+    {\small\color{mutedtext} SBEG 207: Introduction to Algorithms --- Fall 2026 Project Report (Target Length: 5--7 Pages)\par}
+    \vspace{10pt}
+
+    % ----------------------------------------------------------------------
+    % TEAM MEMBERS: Replace placeholder names and student codes below
+    % ----------------------------------------------------------------------
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}p{0.31\textwidth}p{0.31\textwidth}p{0.31\textwidth}@{}}
+      \centering\textbf{[Member 1 Full Name]} & \centering\textbf{[Member 2 Full Name]} & \centering\textbf{[Member 3 Full Name]} \tabularnewline
+      \centering\footnotesize Code: \texttt{[ID-1]} & \centering\footnotesize Code: \texttt{[ID-2]} & \centering\footnotesize Code: \texttt{[ID-3]} \tabularnewline
+      \centering\footnotesize\color{mutedtext} Sec.~I: Clinical Model \& Greedy & \centering\footnotesize\color{mutedtext} Sec.~II: Bottom-Up DP Engine & \centering\footnotesize\color{mutedtext} Sec.~III: Backtracking \& Proof \tabularnewline
+      \addlinespace[6pt]
+      \centering\textbf{[Member 4 Full Name]} & \centering\textbf{[Member 5 Full Name]} & \centering\textbf{[Member 6 Full Name]} \tabularnewline
+      \centering\footnotesize Code: \texttt{[ID-4]} & \centering\footnotesize Code: \texttt{[ID-5]} & \centering\footnotesize Code: \texttt{[ID-6]} \tabularnewline
+      \centering\footnotesize\color{mutedtext} Sec.~IV: PySide6 GUI \& Demo & \centering\footnotesize\color{mutedtext} Sec.~V: Clinical Tests \& Stress & \centering\footnotesize\color{mutedtext} Sec.~VI: Sweeps \& Integration \tabularnewline
+    \end{tabular}
+    \vspace{8pt}
+
+    {\small\textit{Department of Systems and Biomedical Engineering (SBME), Faculty of Engineering, Cairo University, Giza, Egypt}\par}
+    \vspace{8pt}
+  \end{center}
+
+  \noindent\textbf{\textit{Abstract}---}\textit{[Member 6 writes final 120--150 word abstract after Sections I--VI are complete. Summarize the radiotherapy fractionation trade-off between Linear-Quadratic tumor cell kill and Organ-at-Risk (OAR) toxicity with overnight tissue repair, why myopic Greedy schedules fail, our $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ bottom-up 2D Dynamic Programming formulation, PySide6 visualization tool, and key quantitative gain over Greedy baselines.]}
+
+  \vspace{4pt}
+  \noindent\textbf{\textit{Index Terms}---}\textit{Dynamic Programming, External-Beam Radiotherapy, Dose Fractionation, Linear-Quadratic Model, Organ-at-Risk Toxicity, Clinical Decision Support.}
+  \vspace{10pt}
+  \hrule
+  \vspace{10pt}
+}
+
+\begin{document}
+
+\twocolumn[\makeieeetitleblock]
+
+% ============================================================================
+% SECTION I -- MEMBER 1
+% ============================================================================
+\section{Biomedical Problem Description and Why Greedy Fails}
+
+\subsection{Clinical Radiotherapy Fractionation Context}
+\membertodo{Member 1 --- Sec.~I-A}{Write 1--2 concise paragraphs explaining external-beam radiotherapy (EBRT) fractionation: maximizing cumulative tumor cell kill over $T$ daily sessions under the Linear-Quadratic (LQ) Biologically Effective Dose model~\cite{fowler1989} while keeping acute toxicity to adjacent Organs-at-Risk (e.g., spinal cord, parotid gland) below safety ceiling $M_{\max}$, accounting for overnight sublethal repair $R$.}
+
+\subsection{Related Work}
+\membertodo{Member 1 --- Sec.~I-B}{Write one short paragraph (4--6 sentences) summarizing existing clinical fractionation strategies (standard uniform 2~Gy fractions, linear/mixed-integer optimization, and heuristic greedy scheduling) and how discrete state-space Dynamic Programming handles non-linear dose-response and clamped tissue repair cleanly.}
+
+\subsection{Formal Problem Definition (Inputs and Outputs)}
+Let $T \in \mathbb{Z}^+$ be the number of daily sessions, $\mathcal{D} = \{d_0, d_1, \dots, d_{K-1}\}$ be the discrete set of deliverable doses in Gy (with rest day $d_0 = 0$), $\text{Kill}[k] \ge 0$ be the tumor cell kill of option $k$, and $\text{Tox}[k] \in \mathbb{Z}_{\ge 0}$ be its acute OAR toxicity ($\text{Tox}[0] = 0$). Given initial patient toxicity $s_0 \in \{0, \dots, M_{\max}\}$, safety ceiling $M_{\max} \in \mathbb{Z}_{\ge 0}$, and overnight repair $R \in \mathbb{Z}_{\ge 0}$, the goal is to find a schedule $\mathbf{k}^* = (k_0^*, \dots, k_{T-1}^*)$ maximizing $\sum_{t=0}^{T-1} \text{Kill}[k_t]$ subject to acute feasibility $s_t + \text{Tox}[k_t] \le M_{\max}$ and state transition $s_{t+1} = \max(0, s_t + \text{Tox}[k_t] - R)$.
+
+\subsection{Why Dynamic Programming Is Necessary}
+\membertodo{Member 1 --- Sec.~I-D}{Explain why clamped overnight recovery breaks 0/1 Knapsack monotonicity and creates overlapping $(t, s)$ subproblems. Present our 3-day counterexample ($T=3, M_{\max}=5, R=2, \text{Tox}=[0,3,5], \text{Kill}=[0,11,19]$) where both Max-Kill Greedy and Max-Efficiency Greedy pick $[2, 0, 1]$~Gy (kill $= 30.0$), whereas DP finds $[1, 1, 1]$~Gy (kill $= 33.0$). Also note the second Greedy failure mode on LQ curves (Max-Efficiency under-dosing late sessions).}
+
+% ============================================================================
+% SECTION II -- MEMBER 2
+% ============================================================================
+\section{Dynamic Programming Formulation}
+
+\subsection{Subproblem Definition and Base Cases}
+Let $DP[t][s]$ denote the maximum remaining cumulative tumor kill achievable from session $t \in \{0, \dots, T-1\}$ through $T-1$ when pre-session OAR toxicity is $s \in \{0, \dots, M_{\max}\}$. The terminal base case at zero remaining sessions is:
+\begin{equation}
+  DP[T][s] = 0, \qquad \forall s \in \{0, 1, \dots, M_{\max}\}.
+\end{equation}
+
+\subsection{Recurrence Relation and Bottom-Up Table Construction}
+For $t = T - 1$ down to $0$ and each state $s \in \{0, \dots, M_{\max}\}$, we evaluate every option $k$ satisfying the acute safety check $s + \text{Tox}[k] \le M_{\max}$ before overnight repair:
+\begin{equation}
+  DP[t][s] = \max_{\substack{0 \le k < |\mathcal{D}| \\ s + \text{Tox}[k] \le M_{\max}}} \Bigl(\text{Kill}[k] + DP[t{+}1][s']\Bigr),
+\end{equation}
+where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9}$ retain the lower dose index $k$ following the clinical ALARA (As Low As Reasonably Achievable) principle.
+
+\membertodo{Member 2 --- Sec.~II-B}{Briefly describe the bottom-up filling order (row $t = T-1$ up to $t = 0$), how $\text{choice}[t][s]$ stores the optimal dose index $k$, and walk through 2--3 representative cells of Table~\ref{tab:dp_benchmark}.}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Verified $4 \times 6$ Bottom-Up DP Table for the 3-Day Benchmark ($T=3, M_{\max}=5, R=2, s_0=0$). Bold cells trace the optimal path.}
+  \label{tab:dp_benchmark}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lcccccc}
+    \toprule
+    Session Row $t$ & $s=0$ & $s=1$ & $s=2$ & $s=3$ & $s=4$ & $s=5$ \\
+    \midrule
+    $t=0$ (Day 1) & \textbf{33.0} ($k{=}1$) & 30.0 ($k{=}1$) & 22.0 ($k{=}0$) & 22.0 ($k{=}0$) & 19.0 ($k{=}0$) & 11.0 ($k{=}0$) \\
+    $t=1$ (Day 2) & 22.0 ($k{=}1$) & \textbf{22.0} ($k{=}1$) & 19.0 ($k{=}0$) & 11.0 ($k{=}0$) & 11.0 ($k{=}0$) & 0.0 ($k{=}0$) \\
+    $t=2$ (Day 3) & 19.0 ($k{=}2$) & 11.0 ($k{=}1$) & \textbf{11.0} ($k{=}1$) & 0.0 ($k{=}0$) & 0.0 ($k{=}0$) & 0.0 ($k{=}0$) \\
+    $t=3$ (Base)  & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+% ============================================================================
+% SECTION III -- MEMBER 3
+% ============================================================================
+\section{Backtracking, Correctness, and Complexity}
+
+\subsection{Schedule Reconstruction (Backtracking)}
+\membertodo{Member 3 --- Sec.~III-A}{Explain the forward $O(T)$ reconstruction pass starting from $s = s_0$: reading $k_t^* = \text{choice}[t][s]$, logging pre-session, acute peak, and post-recovery toxicity, and advancing $s \leftarrow \max(0, s + \text{Tox}[k_t^*] - R)$. Reference Fig.~\ref{fig:dp_heatmap}.}
+
+\begin{figure}[!htbp]
+  \centering
+  \figplaceholder{Figure 1 Placeholder: 2D DP Table Heatmap \& Backtracking Path}{Member 3: Replace with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{dp\_heatmap.png\}} exported from \texttt{src/visualizations/dp\_heatmap.py}.}
+  \caption{Annotated bottom-up 2D DP table heatmap with overlaid optimal backtracking state-transition arrows on the 3-day benchmark.}
+  \label{fig:dp_heatmap}
+\end{figure}
+
+\subsection{Correctness Argument (Optimal Substructure)}
+\membertodo{Member 3 --- Sec.~III-B}{Provide a concise induction / cut-and-paste proof~\cite{clrs2022}: (1) Base case $t=T$ holds trivially; (2) Inductive step assumes $DP[t+1][s']$ is optimal for all $s' \in [0, M_{\max}]$ and shows that maximizing $\text{Kill}[k] + DP[t+1][s_{\text{next}}(s,k)]$ over all feasible $k$ yields the global optimum at $(t, s)$ because future feasibility depends only on the Markov toxicity state $s_{\text{next}}$.}
+
+\subsection{Time and Space Complexity Analysis}
+\membertodo{Member 3 --- Sec.~III-C}{Derive exact bounds: filling $(T+1)(M_{\max}+1)$ states with $|\mathcal{D}|$ dose checks per state requires $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time (pseudo-polynomial vs.\ exponential $O(|\mathcal{D}|^T)$ brute force). Backtracking takes $\Theta(T)$ time. Storing \texttt{dp\_table} and \texttt{choice\_table} requires $\Theta(T \cdot M_{\max})$ space.}
+
+% ============================================================================
+% SECTION IV -- MEMBER 4
+% ============================================================================
+\section{Modular Implementation and PySide6 GUI}
+
+\subsection{Decoupled Architecture and Error Handling}
+\membertodo{Member 4 --- Sec.~IV-A}{Briefly explain the modular Python architecture (\texttt{src/constants.py}, \texttt{src/contract.py}, \texttt{src/pipeline.py}, isolated solver/visualization/test modules) and how shared \texttt{validate\_params()} guards against invalid inputs ($T < 1$, negative $R$, $s_0 > M_{\max}$, missing rest day) with clean PySide6 \texttt{QMessageBox} dialogs.}
+
+\subsection{Interactive PySide6 Dashboard Visualization}
+\membertodo{Member 4 --- Sec.~IV-B}{Describe the PySide6 (\texttt{QMainWindow}) treatment planner: clinical preset selector, interactive $T/M_{\max}/R/s_0$ controls, KPI comparison strip (DP vs.\ Greedy gain), embedded Matplotlib \texttt{FigureCanvasQTAgg} tabs for daily dose bars / OAR toxicity ceiling and the DP heatmap, and the scrollable backtracking log. Reference Fig.~\ref{fig:gui_demo}.}
+
+\begin{figure}[!htbp]
+  \centering
+  \figplaceholder{Figure 2 Placeholder: PySide6 GUI \& Clinical Schedule Chart}{Member 4: Replace with a screenshot of \texttt{gui/app.py} or exported \texttt{schedule\_chart.png} showing daily Gy bars and OAR toxicity below $M_{\max}$.}
+  \caption{Interactive PySide6 radiotherapy planner displaying optimal daily dose bars, acute OAR toxicity beneath the red $M_{\max}$ ceiling, and DP vs.\ Greedy KPIs.}
+  \label{fig:gui_demo}
+\end{figure}
+
+% ============================================================================
+% SECTION V -- MEMBER 5
+% ============================================================================
+\section{Experimental Verification: Clinical and Edge Cases}
+
+\subsection{Clinical Presets and Correctness Results}
+\membertodo{Member 5 --- Sec.~V-A}{Fill Table~\ref{tab:clinical_results} with at least 3--4 clinical/benchmark test cases from \texttt{src/clinical\_presets.py} (3-Day Slide Benchmark, 15-Session Spinal Cord OAR, Pediatric Low-Ceiling, and Zero-Recovery $R=0$) comparing DP total kill, Max-Kill Greedy, Max-Efficiency Greedy, and peak OAR toxicity.}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Clinical Test Case Comparison: Bottom-Up DP vs.\ Greedy Baselines.}
+  \label{tab:clinical_results}
+  \begin{tabularx}{\linewidth}{Xccc}
+    \toprule
+    Clinical Scenario & DP Kill & Greedy Kill & Gain (\%) \\
+    \midrule
+    1. 3-Day Benchmark & 33.0 & 30.0 & +10.0\% \\
+    2. [Spinal Cord, $T{=}15$] & [--] & [--] & [--] \\
+    3. [Pediatric Tight $M_{\max}$] & [--] & [--] & [--] \\
+    4. [Zero Recovery $R{=}0$] & [--] & [--] & [--] \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Edge Cases and Brute-Force Stress Verification}
+\membertodo{Member 5 --- Sec.~V-B}{Summarize boundary test results ($M_{\max}=0$, $s_0=M_{\max}$, $R=0$, $R \ge \max(\text{Tox})$), invalid-input \texttt{ValueError} assertions, and the 50-case randomized stress test ($T \le 5$) proving 0.0 discrepancy against the exhaustive $O(|\mathcal{D}|^T)$ brute-force oracle.}
+
+% ============================================================================
+% SECTION VI -- MEMBER 6
+% ============================================================================
+\section{Parameter Sensitivity, Discussion, and Limitations}
+
+\subsection{Parameter Sweeps and Empirical Runtime Scaling}
+\membertodo{Member 6 --- Sec.~VI-A}{Present findings from \texttt{experiments/parameter\_sweeps.py}: (1) how varying overnight repair $R \in \{0,\dots,5\}$ and ceiling $M_{\max}$ shifts the DP-over-Greedy advantage, and (2) empirical wall-clock runtime confirming linear scaling in $T$ and $M_{\max}$ matching $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$. Reference Fig.~\ref{fig:sweeps}.}
+
+\begin{figure}[!htbp]
+  \centering
+  \figplaceholder{Figure 3 Placeholder: Parameter Sweep \& Runtime Scaling}{Member 6: Replace with exported sweep PNG from \texttt{experiments/parameter\_sweeps.py} comparing DP vs.\ Greedy across $R$ and $M_{\max}$.}
+  \caption{Sensitivity of cumulative tumor kill to overnight tissue recovery rate $R$ and empirical DP runtime scaling.}
+  \label{fig:sweeps}
+\end{figure}
+
+\subsection{Discussion and Clinical Limitations}
+\membertodo{Member 6 --- Sec.~VI-B}{Discuss key modeling simplifications and future extensions: integer toxicity discretization (pseudo-polynomial state explosion if $M_{\max}$ is very large), constant deterministic repair rate $R$ vs.\ stochastic biological variability, single-OAR vs.\ multi-OAR coupled constraints (which would expand state dimensionality), and tumor repopulation during prolonged treatment horizons.}
+
+% ============================================================================
+% REFERENCES (Member 1 & Member 6 expand as needed)
+% ============================================================================
+\begin{thebibliography}{9}
+
+\bibitem{fowler1989}
+J.~F. Fowler, ``The linear-quadratic formula and progress in fractionated radiotherapy,'' \textit{British Journal of Radiology}, vol.~62, no.~740, pp.~679--694, 1989.
+
+\bibitem{clrs2022}
+T.~H. Cormen, C.~E. Leiserson, R.~L. Rivest, and C.~Stein, \textit{Introduction to Algorithms}, 4th~ed. Cambridge, MA, USA: MIT Press, 2022.
+
+\bibitem{placeholder3}
+\textit{[Member 1 / Member 6: Add additional radiotherapy fractionation DP literature reference here.]}
+
+\end{thebibliography}
+
+\end{document}
