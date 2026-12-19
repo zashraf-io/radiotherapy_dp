@@ -117,21 +117,58 @@
 \twocolumn[\makeieeetitleblock]
 
 % ============================================================================
-% SECTION I -- MEMBER 1
+% SECTION I -- MEMBER 1 (COMPLETE)
 % ============================================================================
 \section{Biomedical Problem Description and Why Greedy Fails}
 
 \subsection{Clinical Radiotherapy Fractionation Context}
-\membertodo{Member 1 --- Sec.~I-A}{Write 1--2 concise paragraphs explaining external-beam radiotherapy (EBRT) fractionation: maximizing cumulative tumor cell kill over $T$ daily sessions under the Linear-Quadratic (LQ) Biologically Effective Dose model~\cite{fowler1989} while keeping acute toxicity to adjacent Organs-at-Risk (e.g., spinal cord, parotid gland) below safety ceiling $M_{\max}$, accounting for overnight sublethal repair $R$.}
+External-beam radiotherapy (EBRT) delivers ionizing radiation to eradicate malignant tumors while sparing adjacent healthy structures known as Organs-at-Risk (OARs), such as the spinal cord, brainstem, or parotid glands. Delivering the entire curative dose in a single session causes severe normal-tissue complications, so clinical protocols divide radiation into $T$ daily fractions. This separation exploits a fundamental radiobiological asymmetry: healthy late-responding tissues repair sublethal DNA damage between sessions more efficiently than rapidly proliferating tumors~\cite{fowler1989}.
+
+In clinical radiobiology, biological response to a single fraction dose $d$ (in Gray, Gy) is quantified by the Linear-Quadratic (LQ) Biologically Effective Dose (BED) model~\cite{fowler1989}. Because tumors typically exhibit a higher tissue ratio $(\alpha/\beta)_{\text{tumor}} \approx 10\text{ Gy}$ than late-responding OARs ($(\alpha/\beta)_{\text{OAR}} \approx 3\text{ Gy}$), large single fractions penalize healthy tissue quadratically faster than they increase tumor cell kill. In our discrete planner (\texttt{core/radiobiology.py}), a rest day ($d = 0$) contributes zero kill and zero toxicity, while any positive fraction $d > 0$ maps to tumor cell kill and integer acute OAR toxicity as:
+\begin{align}
+  \text{Kill}(d) &= d\left(1 + \frac{d}{(\alpha/\beta)_{\text{tumor}}}\right), \label{eq:lq_kill} \\
+  \text{Tox}(d) &= \max\!\left(1,\; \operatorname{round}\!\left(\gamma\, \text{BED}_{\text{OAR}}(d)\right)\right), \label{eq:lq_tox}
+\end{align}
+where $\text{BED}_{\text{OAR}}(d) = d\bigl(1 + d/(\alpha/\beta)_{\text{OAR}}\bigr)$,
+$\gamma > 0$ scales OAR BED to integer toxicity units (default $\gamma = 1.5$) and the $\max(1, \cdot)$ clamp ensures that no positive radiation dose incurs zero toxicity. Between consecutive sessions, healthy tissue recovers by a fixed overnight repair rate $R$, provided acute OAR toxicity during irradiation never breaches the clinical safety ceiling $M_{\max}$.
 
 \subsection{Related Work}
-\membertodo{Member 1 --- Sec.~I-B}{Write one short paragraph (4--6 sentences) summarizing existing clinical fractionation strategies (standard uniform 2~Gy fractions, linear/mixed-integer optimization, and heuristic greedy scheduling) and how discrete state-space Dynamic Programming handles non-linear dose-response and clamped tissue repair cleanly.}
+Conventional clinical fractionation relies on standardized uniform regimens (typically $2\text{ Gy}$ per day over $5\text{--}7$ weeks), which are straightforward to administer but cannot adapt to patient-specific recovery rates or tight OAR ceilings. To personalize dosing, mathematical optimization studies have formulated LQ fractionation as continuous linear or convex programs~\cite{saberian2015}, deriving closed-form conditions for when uniform hyperfractionation outperforms hypofractionation. When treatment schedules must account for time-dependent biological dynamics—such as tumor repopulation, discrete clinical dose steps, or bounded recovery—researchers have turned to Dynamic Programming (DP)~\cite{bortfeld2015}. Unlike heuristic greedy scheduling, discrete state-space DP naturally enforces non-linear LQ responses, hard acute safety ceilings, and clamped tissue recovery without requiring convexity or differentiability.
 
 \subsection{Formal Problem Definition (Inputs and Outputs)}
-Let $T \in \mathbb{Z}^+$ be the number of daily sessions, $\mathcal{D} = \{d_0, d_1, \dots, d_{K-1}\}$ be the discrete set of deliverable doses in Gy (with rest day $d_0 = 0$), $\text{Kill}[k] \ge 0$ be the tumor cell kill of option $k$, and $\text{Tox}[k] \in \mathbb{Z}_{\ge 0}$ be its acute OAR toxicity ($\text{Tox}[0] = 0$). Given initial patient toxicity $s_0 \in \{0, \dots, M_{\max}\}$, safety ceiling $M_{\max} \in \mathbb{Z}_{\ge 0}$, and overnight repair $R \in \mathbb{Z}_{\ge 0}$, the goal is to find a schedule $\mathbf{k}^* = (k_0^*, \dots, k_{T-1}^*)$ maximizing $\sum_{t=0}^{T-1} \text{Kill}[k_t]$ subject to acute feasibility $s_t + \text{Tox}[k_t] \le M_{\max}$ and state transition $s_{t+1} = \max(0, s_t + \text{Tox}[k_t] - R)$.
+Let $T \in \mathbb{Z}^+$ be the number of daily sessions and $\mathcal{D} = \{d_0, d_1, \dots, d_{K-1}\}$ be the discrete set of deliverable doses in Gy, always including a rest option $d_0 = 0$. Each option $k \in \{0, \dots, K-1\}$ carries a non-negative tumor cell kill $\text{Kill}[k] \in \mathbb{R}_{\ge 0}$ and an integer acute OAR toxicity $\text{Tox}[k] \in \mathbb{Z}_{\ge 0}$, with $\text{Kill}[0] = 0$ and $\text{Tox}[0] = 0$. Given initial pre-treatment toxicity $s_0 \in \{0, \dots, M_{\max}\}$, acute safety ceiling $M_{\max} \in \mathbb{Z}_{\ge 0}$, and overnight recovery $R \in \mathbb{Z}_{\ge 0}$, the planner must output a sequence of dose indices $\mathbf{k}^* = (k_0^*, \dots, k_{T-1}^*)$ and corresponding doses $(d_{k_0^*}, \dots, d_{k_{T-1}^*})$ that maximize cumulative tumor cell kill:
+\begin{equation}
+  \max_{k_0, \dots, k_{T-1}} \sum_{t=0}^{T-1} \text{Kill}[k_t]
+\end{equation}
+subject to two constraints at every session $t \in \{0, \dots, T-1\}$:
+\begin{align}
+  s_t + \text{Tox}[k_t] &\le M_{\max}, \\
+  s_{t+1} &= \max\bigl(0,\; s_t + \text{Tox}[k_t] - R\bigr).
+\end{align}
+Checking $s_t + \text{Tox}[k_t] \le M_{\max}$ prior to subtracting $R$ prevents unsafe acute toxicity spikes during beam delivery, even if overnight recovery would later bring the state back within bounds.
 
 \subsection{Why Dynamic Programming Is Necessary}
-\membertodo{Member 1 --- Sec.~I-D}{Explain why clamped overnight recovery breaks 0/1 Knapsack monotonicity and creates overlapping $(t, s)$ subproblems. Present our 3-day counterexample ($T=3, M_{\max}=5, R=2, \text{Tox}=[0,3,5], \text{Kill}=[0,11,19]$) where both Max-Kill Greedy and Max-Efficiency Greedy pick $[2, 0, 1]$~Gy (kill $= 30.0$), whereas DP finds $[1, 1, 1]$~Gy (kill $= 33.0$). Also note the second Greedy failure mode on LQ curves (Max-Efficiency under-dosing late sessions).}
+A naive exhaustive search over $K$ dose choices across $T$ sessions evaluates $O(K^T)$ schedules, which becomes intractable even for a standard $15$-session regimen ($5^{15} \approx 3 \times 10^{10}$ paths). At the same time, myopic Greedy heuristics fail to guarantee optimality because the clamped state transition $s_{t+1} = \max(0, s_t + \text{Tox}[k_t] - R)$ couples today's dose directly to tomorrow's feasible action set. Distinct dose histories frequently converge onto the same $(t, s)$ pair—creating overlapping subproblems whose optimal remaining kill depends solely on the current day $t$ and toxicity state $s$.
+
+To demonstrate why Greedy fails, we implement two standard heuristics in \texttt{core/greedy\_baselines.py}: \textit{Max-Kill Greedy} (choosing the feasible dose with the largest immediate $\text{Kill}[k]$) and \textit{Max-Efficiency Greedy} (choosing the feasible dose with the highest ratio $\text{Kill}[k] / \text{Tox}[k]$). Consider our canonical 3-day counterexample ($T=3$, $M_{\max}=5$, $R=2$, $s_0=0$) with $\mathcal{D} = \{0, 1, 2\}\text{ Gy}$, $\text{Tox} = [0, 3, 5]$, and $\text{Kill} = [0, 11, 19]$. Here, the $2.0\text{ Gy}$ option has both the highest immediate kill ($19.0 > 11.0$) and the highest kill-to-toxicity ratio ($19.0/5 = 3.80 > 11.0/3 \approx 3.67$). Consequently, both Greedy heuristics select $2.0\text{ Gy}$ on Day~1, pushing toxicity to the ceiling ($5$) and leaving $s_1 = 3$ after recovery. On Day~2, neither $1.0\text{ Gy}$ ($3+3>5$) nor $2.0\text{ Gy}$ ($3+5>5$) is feasible, forcing a wasted rest day ($0.0\text{ Gy}$). As summarized in Table~\ref{tab:greedy_counterexample}, both Greedy baselines achieve only $30.0$ total kill, whereas moderating Day~1 to $1.0\text{ Gy}$ allows three consecutive $1.0\text{ Gy}$ fractions totaling $33.0$ kill ($+10.0\%$ improvement).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{3-Day Counterexample ($T{=}3, M_{\max}{=}5, R{=}2, s_0{=}0$): Both Greedy Heuristics vs.\ Optimal DP.}
+  \label{tab:greedy_counterexample}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lcccc}
+    \toprule
+    Strategy & Day 1 & Day 2 & Day 3 & Total Kill \\
+    \midrule
+    Greedy (Max-Kill) & 2.0 Gy ($s{:}0{\to}3$) & 0.0 Gy ($s{:}3{\to}1$) & 1.0 Gy ($s{:}1{\to}2$) & 30.0 \\
+    Greedy (Max-Eff.) & 2.0 Gy ($s{:}0{\to}3$) & 0.0 Gy ($s{:}3{\to}1$) & 1.0 Gy ($s{:}1{\to}2$) & 30.0 \\
+    \textbf{Bottom-Up DP} & \textbf{1.0 Gy} ($s{:}0{\to}1$) & \textbf{1.0 Gy} ($s{:}1{\to}2$) & \textbf{1.0 Gy} ($s{:}2{\to}3$) & \textbf{33.0 (+10\%)} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+A second failure mode arises directly on realistic LQ curves (Eqs.~\eqref{eq:lq_kill}--\eqref{eq:lq_tox}). On the standard grid $\mathcal{D} = \{0, 1, 2, 3, 4\}\text{ Gy}$ with $(\alpha/\beta)_{\text{tumor}}=10\text{ Gy}$ and $(\alpha/\beta)_{\text{OAR}}=3\text{ Gy}$, \texttt{core/radiobiology.py} yields $\text{Tox} = [0, 2, 5, 9, 14]$ and $\text{Kill} = [0.0, 1.1, 2.4, 3.9, 5.6]$. Because OAR toxicity grows quadratically faster than tumor kill, the smallest positive dose ($1.0\text{ Gy}$) always attains the highest efficiency ratio ($1.1/2 = 0.550$ vs.\ $0.480, 0.433, 0.400$ for $2\text{--}4\text{ Gy}$). Max-Efficiency Greedy therefore under-doses every session at $1.0\text{ Gy}$ even on final sessions where abundant unused toxicity headroom remains, whereas DP exploits remaining capacity before the horizon ends.
 
 % ============================================================================
 % SECTION II -- MEMBER 2
@@ -255,18 +292,21 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 \membertodo{Member 6 --- Sec.~VI-B}{Discuss key modeling simplifications and future extensions: integer toxicity discretization (pseudo-polynomial state explosion if $M_{\max}$ is very large), constant deterministic repair rate $R$ vs.\ stochastic biological variability, single-OAR vs.\ multi-OAR coupled constraints (which would expand state dimensionality), and tumor repopulation during prolonged treatment horizons.}
 
 % ============================================================================
-% REFERENCES (Member 1 & Member 6 expand as needed)
+% REFERENCES
 % ============================================================================
 \begin{thebibliography}{9}
 
 \bibitem{fowler1989}
 J.~F. Fowler, ``The linear-quadratic formula and progress in fractionated radiotherapy,'' \textit{British Journal of Radiology}, vol.~62, no.~740, pp.~679--694, 1989.
 
+\bibitem{saberian2015}
+F.~Saberian, A.~Ghate, and M.~Kim, ``A two-variable linear program solves the standard linear--quadratic formulation of the fractionation problem in cancer radiotherapy,'' \textit{Operations Research Letters}, vol.~43, no.~3, pp.~254--258, 2015.
+
+\bibitem{bortfeld2015}
+T.~Bortfeld, J.~Ramakrishnan, J.~N. Tsitsiklis, and J.~Unkelbach, ``Optimization of radiation therapy fractionation schedules in the presence of tumor repopulation,'' \textit{INFORMS Journal on Computing}, vol.~27, no.~4, pp.~788--803, 2015.
+
 \bibitem{clrs2022}
 T.~H. Cormen, C.~E. Leiserson, R.~L. Rivest, and C.~Stein, \textit{Introduction to Algorithms}, 4th~ed. Cambridge, MA, USA: MIT Press, 2022.
-
-\bibitem{placeholder3}
-\textit{[Member 1 / Member 6: Add additional radiotherapy fractionation DP literature reference here.]}
 
 \end{thebibliography}
 
