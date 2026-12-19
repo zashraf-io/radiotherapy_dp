@@ -2,19 +2,38 @@
 
 % ============================================================================
 % IEEE-Style 2-Column Overleaf Template (Zero External .cls Dependencies)
-% Compiles cleanly on both Overleaf (pdfLaTeX / LuaLaTeX) and PDF Canvas.
+% Compiles cleanly on Overleaf default (pdfLaTeX) AND LuaLaTeX/XeLaTeX.
 % Course: SBEG 207 -- Introduction to Algorithms (Cairo University SBME)
 % Project: Optimal Radiotherapy Fractionation & Organ Toxicity Control via DP
 % ============================================================================
 
 \usepackage[a4paper, top=18mm, bottom=20mm, left=16mm, right=16mm, columnsep=6.5mm]{geometry}
-\usepackage{lmodern}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[LAE,T1]{fontenc}
+  \usepackage[arabic,english]{babel}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage[english, bidi=basic]{babel}
+  \babelprovide[import]{arabic}
+  \ifLuaTeX
+    \relax 
+    \babelfont[arabic]{rm}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Naskh Arabic}
+    \babelfont[arabic]{sf}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Sans Arabic}
+  \else
+    \babelfont[arabic]{rm}{Noto Naskh Arabic}
+    \babelfont[arabic]{sf}{Noto Sans Arabic}
+  \fi
+  \newcommand{\AR}[1]{\foreignlanguage{arabic}{#1}}
+\fi
 \usepackage{amsmath, amssymb, mathtools}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{graphicx}
 \usepackage{xcolor}
-\usepackage{microtype}
+\usepackage[protrusion=false]{microtype}
 \usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage{hyperref}
@@ -89,11 +108,11 @@
     % ----------------------------------------------------------------------
     \renewcommand{\arraystretch}{1.15}
     \begin{tabular}{@{}p{0.31\textwidth}p{0.31\textwidth}p{0.31\textwidth}@{}}
-      \centering\textbf{[Member 1 Full Name]} & \centering\textbf{[Member 2 Full Name]} & \centering\textbf{[Member 3 Full Name]} \tabularnewline
-      \centering\footnotesize Code: \texttt{[ID-1]} & \centering\footnotesize Code: \texttt{[ID-2]} & \centering\footnotesize Code: \texttt{[ID-3]} \tabularnewline
+      \centering\AR{\textbf{زياد أشرف مصطفى عبدالعواد}} & \centering\AR{\textbf{الاسم الثاني}} & \centering\AR{\textbf{الاسم الثالث}} \tabularnewline
+      \centering\footnotesize Code: \texttt{91250272} & \centering\footnotesize Code: \texttt{[ID-2]} & \centering\footnotesize Code: \texttt{[ID-3]} \tabularnewline
       \centering\footnotesize\color{mutedtext} Sec.~I: Clinical Model \& Greedy & \centering\footnotesize\color{mutedtext} Sec.~II: Bottom-Up DP Engine & \centering\footnotesize\color{mutedtext} Sec.~III: Backtracking \& Proof \tabularnewline
       \addlinespace[6pt]
-      \centering\textbf{[Member 4 Full Name]} & \centering\textbf{[Member 5 Full Name]} & \centering\textbf{[Member 6 Full Name]} \tabularnewline
+      \centering\AR{\textbf{الاسم الرابع}} & \centering\AR{\textbf{الاسم الخامس}} & \centering\AR{\textbf{الاسم السادس}} \tabularnewline
       \centering\footnotesize Code: \texttt{[ID-4]} & \centering\footnotesize Code: \texttt{[ID-5]} & \centering\footnotesize Code: \texttt{[ID-6]} \tabularnewline
       \centering\footnotesize\color{mutedtext} Sec.~IV: PySide6 GUI \& Demo & \centering\footnotesize\color{mutedtext} Sec.~V: Clinical Tests \& Stress & \centering\footnotesize\color{mutedtext} Sec.~VI: Sweeps \& Integration \tabularnewline
     \end{tabular}
