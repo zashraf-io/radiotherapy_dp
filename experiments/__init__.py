@@ -1,1 +1,1 @@
-"""Parameter sensitivity sweeps and empirical runtime benchmarks."""
+"""Parameter sensitivity sweeps and runtime benchmarks."""

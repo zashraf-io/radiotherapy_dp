@@ -1,24 +1,18 @@
-"""Automated correctness tests, edge/error tests, and brute-force stress testing.
+"""Automated clinical, edge-case, and brute-force stress tests (pytest).
 
-Assigned Owner: Member 5
+Role 5: Verify DP optimality against brute force (T <= 6) and check all edge/error cases.
 """
 
-from src.contract import FractionationParams
+
+def solve_brute_force(params):
+    """Exhaustive recursive O(|D|^T) oracle for small T <= 6 (Rubric Section 2.b bonus)."""
+    # TODO (Member 5): Implement recursive brute-force search over all feasible schedules
+    raise NotImplementedError("TODO (Member 5): Implement solve_brute_force in tests/test_fractionation.py")
 
 
-def solve_brute_force_reference(params: FractionationParams) -> float:
-    """Exhaustive O(|D|^T) recursive oracle for small T <= 6 (Rubric Section 2.b bonus stress test).
-
-    Used exclusively to prove 100% mathematical optimality of `solve_dp` across
-    randomized small parameter combinations.
-    """
-    # TODO (Member 5): Implement simple recursive search over all feasible dose sequences for T <= 6.
-    raise NotImplementedError("TODO (Member 5): Implement solve_brute_force_reference in tests/test_fractionation.py")
-
-
-# TODO (Member 5): Add pytest test functions covering:
-# 1. `test_benchmark_3day_dp_beats_greedy()` -> asserts DP == 33.0 and both Greedy baselines == 30.0
-# 2. `test_three_clinical_presets()` -> verifies feasibility (`peak_tox[t] <= M_max`) and DP >= Greedy
-# 3. `test_edge_cases()` -> M_max == 0 (all 0 Gy), s0 == M_max, R == 0, R >= max(tox)
-# 4. `test_invalid_inputs_raise_value_error()` -> negative R, s0 > M_max, mismatched lists, missing rest option
-# 5. `test_randomized_stress_against_brute_force()` -> 50 random instances with T <= 5
+# TODO (Member 5): Add pytest tests for:
+# 1) 3-day benchmark (DP == 33.0 vs. Greedy == 30.0)
+# 2) Clinical presets feasibility (peak_tox[t] <= M_max) and DP >= Greedy
+# 3) Edge cases (M_max == 0, s0 == M_max, R == 0, R >= max(tox))
+# 4) Invalid inputs raising ValueError via validate_params()
+# 5) 50 random small cases (T <= 5) matching solve_brute_force()

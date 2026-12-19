@@ -180,7 +180,7 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 
 \begin{figure}[!htbp]
   \centering
-  \figplaceholder{Figure 1 Placeholder: 2D DP Table Heatmap \& Backtracking Path}{Member 3: Replace with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{dp\_heatmap.png\}} exported from \texttt{src/visualizations/dp\_heatmap.py}.}
+  \figplaceholder{Figure 1 Placeholder: 2D DP Table Heatmap \& Backtracking Path}{Member 3: Replace with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{dp\_heatmap.png\}} exported from \texttt{ui/dp\_heatmap.py}.}
   \caption{Annotated bottom-up 2D DP table heatmap with overlaid optimal backtracking state-transition arrows on the 3-day benchmark.}
   \label{fig:dp_heatmap}
 \end{figure}
@@ -197,14 +197,14 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 \section{Modular Implementation and PySide6 GUI}
 
 \subsection{Decoupled Architecture and Error Handling}
-\membertodo{Member 4 --- Sec.~IV-A}{Briefly explain the modular Python architecture (\texttt{src/constants.py}, \texttt{src/contract.py}, \texttt{src/pipeline.py}, isolated solver/visualization/test modules) and how shared \texttt{validate\_params()} guards against invalid inputs ($T < 1$, negative $R$, $s_0 > M_{\max}$, missing rest day) with clean PySide6 \texttt{QMessageBox} dialogs.}
+\membertodo{Member 4 --- Sec.~IV-A}{Briefly explain the modular Python architecture (\texttt{core/constants.py}, \texttt{core/contract.py}, isolated solver/visualization/test modules) and how shared \texttt{validate\_params()} guards against invalid inputs ($T < 1$, negative $R$, $s_0 > M_{\max}$, missing rest day) with clean PySide6 \texttt{QMessageBox} dialogs.}
 
 \subsection{Interactive PySide6 Dashboard Visualization}
 \membertodo{Member 4 --- Sec.~IV-B}{Describe the PySide6 (\texttt{QMainWindow}) treatment planner: clinical preset selector, interactive $T/M_{\max}/R/s_0$ controls, KPI comparison strip (DP vs.\ Greedy gain), embedded Matplotlib \texttt{FigureCanvasQTAgg} tabs for daily dose bars / OAR toxicity ceiling and the DP heatmap, and the scrollable backtracking log. Reference Fig.~\ref{fig:gui_demo}.}
 
 \begin{figure}[!htbp]
   \centering
-  \figplaceholder{Figure 2 Placeholder: PySide6 GUI \& Clinical Schedule Chart}{Member 4: Replace with a screenshot of \texttt{gui/app.py} or exported \texttt{schedule\_chart.png} showing daily Gy bars and OAR toxicity below $M_{\max}$.}
+  \figplaceholder{Figure 2 Placeholder: PySide6 GUI \& Clinical Schedule Chart}{Member 4: Replace with a screenshot of \texttt{ui/gui\_app.py} or exported \texttt{schedule\_chart.png} showing daily Gy bars and OAR toxicity below $M_{\max}$.}
   \caption{Interactive PySide6 radiotherapy planner displaying optimal daily dose bars, acute OAR toxicity beneath the red $M_{\max}$ ceiling, and DP vs.\ Greedy KPIs.}
   \label{fig:gui_demo}
 \end{figure}
@@ -215,7 +215,7 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 \section{Experimental Verification: Clinical and Edge Cases}
 
 \subsection{Clinical Presets and Correctness Results}
-\membertodo{Member 5 --- Sec.~V-A}{Fill Table~\ref{tab:clinical_results} with at least 3--4 clinical/benchmark test cases from \texttt{src/clinical\_presets.py} (3-Day Slide Benchmark, 15-Session Spinal Cord OAR, Pediatric Low-Ceiling, and Zero-Recovery $R=0$) comparing DP total kill, Max-Kill Greedy, Max-Efficiency Greedy, and peak OAR toxicity.}
+\membertodo{Member 5 --- Sec.~V-A}{Fill Table~\ref{tab:clinical_results} with at least 3--4 clinical/benchmark test cases from \texttt{tests/clinical\_presets.py} (3-Day Slide Benchmark, 15-Session Spinal Cord OAR, Pediatric Low-Ceiling, and Zero-Recovery $R=0$) comparing DP total kill, Max-Kill Greedy, Max-Efficiency Greedy, and peak OAR toxicity.}
 
 \begin{table}[!htbp]
   \centering

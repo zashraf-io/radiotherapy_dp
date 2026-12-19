@@ -1,1 +1,1 @@
-"""Automated clinical, edge-case, and brute-force stress tests."""
+"""Clinical presets and automated test suite."""
