@@ -5,8 +5,8 @@ Role 1 (Implemented): Two plain, independent Greedy strategies to compare agains
   2) solve_greedy_efficiency(params): picks the safe dose with highest (kill / tox).
 """
 
-from constants import EPS
-from contract import (
+from core.constants import EPS
+from core.contract import (
     compute_next_toxicity,
     get_benchmark_params,
     is_dose_feasible,
