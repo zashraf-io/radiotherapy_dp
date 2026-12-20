@@ -1,20 +1,23 @@
 """Single entry point for the Radiotherapy Fractionation DP Planner.
 
 Usage:
-    python main.py          # Run verified 3-day mock demo + live Role 1 Greedy check
+    python main.py          # Run live 3-day DP + Greedy demo
     python main.py gui      # Launch PySide6 desktop GUI
     python main.py sweep    # Run parameter sensitivity sweeps
 """
 
 import sys
 
-from core.contract import get_benchmark_params, get_mock_dp_result
+from core.backtracking import reconstruct_schedule
+from core.contract import get_benchmark_params
+from core.dp_solver import compute_dp_tables
 from core.greedy_baselines import solve_greedy_efficiency, solve_greedy_max_kill
 
 
 def run_demo():
     params = get_benchmark_params()
-    dp_res = get_mock_dp_result()
+    dp_table, choice_table = compute_dp_tables(params)
+    dp_res = reconstruct_schedule(params, dp_table, choice_table)
     gr_kill = solve_greedy_max_kill(params)
     gr_eff = solve_greedy_efficiency(params)
 
@@ -23,7 +26,7 @@ def run_demo():
     print(f"T={params['T']}, M_max={params['M_max']}, R={params['R']}, s0={params['s0']}")
     print("=" * 68)
 
-    print("\nVerified 4x6 Bottom-Up DP Table (rows t=0..T, cols s=0..M_max):")
+    print("\nLive 4x6 Bottom-Up DP Table (rows t=0..T, cols s=0..M_max):")
     for t, row in enumerate(dp_res["dp_table"]):
         label = f"t={t} " if t < params["T"] else "base"
         print(f"  {label} | " + " ".join(f"{val:>5.1f}" for val in row))

@@ -7,8 +7,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-import matplotlib.pyplot as plt
+from matplotlib import colormaps
 from matplotlib.colors import Normalize
+from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 from core.constants import PALETTE
@@ -67,13 +68,13 @@ def plot_dp_heatmap(params, result):
     if vmax <= vmin:
         vmax = vmin + 1.0
 
-    fig, ax = plt.subplots(
-        figsize=(max(7.5, 0.95 * cols + 2), max(5.2, 0.72 * rows + 2))
-    )
-    fig.patch.set_facecolor(PALETTE["bg_light"])
+    fig_w = min(11.0, max(7.5, 0.95 * cols + 2.0))
+    fig_h = min(7.5, max(5.2, 0.72 * rows + 2.0))
+    fig = Figure(figsize=(fig_w, fig_h), dpi=100, facecolor=PALETTE["bg_light"])
+    ax = fig.add_subplot(111)
     ax.set_facecolor(PALETTE["bg_light"])
 
-    cmap = plt.get_cmap("viridis").copy()
+    cmap = colormaps["viridis"].copy()
     image = ax.imshow(
         values,
         origin="upper",
@@ -87,7 +88,13 @@ def plot_dp_heatmap(params, result):
     colorbar.ax.tick_params(colors=PALETTE["muted_gray"])
 
     midpoint = (vmin + vmax) / 2
-    annotation_size = 8 if rows <= 10 and cols <= 8 else 7
+    dense_grid = max(rows, cols) > 10
+    if dense_grid:
+        annotation_size = 6.0
+    elif rows <= 10 and cols <= 8:
+        annotation_size = 8.0
+    else:
+        annotation_size = 7.0
     for t in range(rows):
         for s in range(cols):
             label = f"{values[t, s]:.1f}"
@@ -101,7 +108,7 @@ def plot_dp_heatmap(params, result):
                     raise ValueError(
                         f"choice_table[{t}][{s}] must be a valid dose index."
                     )
-                label += f"\nk={k}, {doses[k]:g} Gy"
+                label += f"\nk={k}" if dense_grid else f"\nk={k}, {doses[k]:g} Gy"
 
             ax.text(
                 s,
@@ -110,6 +117,7 @@ def plot_dp_heatmap(params, result):
                 ha="center",
                 va="center",
                 fontsize=annotation_size,
+                fontweight="normal",
                 color="black" if values[t, s] > midpoint else "white",
             )
 
@@ -173,24 +181,33 @@ def plot_dp_heatmap(params, result):
         f"(T={T}, M_max={M_max}, R={R}, s0={s0})",
         color=PALETTE["navy"],
         fontweight="bold",
-        pad=12,
+        pad=28,
     )
     ax.set_xticks(np.arange(-0.5, cols, 1), minor=True)
     ax.set_yticks(np.arange(-0.5, rows, 1), minor=True)
     ax.grid(which="minor", color="white", linewidth=1)
     ax.tick_params(which="minor", bottom=False, left=False)
     ax.tick_params(which="major", length=0)
-    ax.legend(loc="upper right", framealpha=0.95)
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.01),
+        ncol=2,
+        fontsize=8.5,
+        frameon=True,
+        facecolor="white",
+        edgecolor=PALETTE["slate_grid"],
+    )
 
     schedule_text = ", ".join(f"{dose:.1f}" for dose in schedule)
+    footer_kill = float(result.get("max_kill", values[0, s0]))
     fig.text(
         0.5,
         0.045,
         f"Optimal schedule: [{schedule_text}] Gy"
-        f"   |   Total kill: {values[0, s0]:.2f}",
+        f"   |   Total kill: {footer_kill:.2f}",
         ha="center",
         color=PALETTE["text_dark"],
-        fontsize=10,
+        fontsize=9 if len(schedule) > 8 else 10,
         fontweight="bold",
     )
     fig.text(
@@ -207,6 +224,8 @@ def plot_dp_heatmap(params, result):
 
 
 if __name__ == "__main__":
+    import matplotlib.pyplot as plt
+
     from core.backtracking import reconstruct_schedule
     from core.contract import get_benchmark_params
     from core.dp_solver import compute_dp_tables

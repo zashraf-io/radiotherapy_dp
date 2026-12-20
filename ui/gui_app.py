@@ -9,10 +9,7 @@ import time
 
 os.environ.setdefault("QT_API", "pyside6")
 
-import matplotlib.pyplot as plt
-import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
-from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import (
@@ -35,30 +32,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.constants import APP_TITLE, COURSE_CODE, EPS, PALETTE
-from core.contract import (
-    compute_next_toxicity,
-    get_benchmark_params,
-    get_mock_dp_result,
-    get_mock_greedy_result,
-    is_dose_feasible,
-    validate_params,
-)
+from core.backtracking import reconstruct_schedule
+from core.constants import APP_TITLE, COURSE_CODE, PALETTE
+from core.contract import get_benchmark_params, validate_params
+from core.dp_solver import compute_dp_tables
+from core.greedy_baselines import solve_greedy_max_kill
+from ui.dp_heatmap import plot_dp_heatmap
 from ui.schedule_chart import plot_clinical_schedule
-
-
-def _is_benchmark_params(params):
-    """Return True if params match the 3-day benchmark."""
-    b = get_benchmark_params()
-    return (
-        params["T"] == b["T"]
-        and params["M_max"] == b["M_max"]
-        and params["R"] == b["R"]
-        and params["s0"] == b["s0"]
-        and list(params["doses"]) == b["doses"]
-        and list(params["tox"]) == b["tox"]
-        and list(params["kill"]) == b["kill"]
-    )
 
 
 def _load_presets():
@@ -74,145 +54,15 @@ def _load_presets():
     return [get_benchmark_params()]
 
 
-def _fallback_dp_solve(params):
-    """Small local DP fallback so all presets work while core/dp_solver.py is TODO."""
-    T = params["T"]
-    M_max = params["M_max"]
-    R = params["R"]
-    s0 = params["s0"]
-    doses = params["doses"]
-    tox = params["tox"]
-    kill = params["kill"]
-
-    dp_table = [[0.0] * (M_max + 1) for _ in range(T + 1)]
-    choice_table = [[0] * (M_max + 1) for _ in range(T)]
-
-    for t in range(T - 1, -1, -1):
-        for s in range(M_max + 1):
-            best_kill = -1.0
-            best_k = 0
-            for k in range(len(doses)):
-                if not is_dose_feasible(s, tox[k], M_max):
-                    continue
-                nxt = compute_next_toxicity(s, tox[k], R)
-                cand = kill[k] + dp_table[t + 1][nxt]
-                if cand > best_kill + EPS:
-                    best_kill = cand
-                    best_k = k
-            dp_table[t][s] = best_kill
-            choice_table[t][s] = best_k
-
-    # Reconstruct path forward from s0
-    s = s0
-    dose_indices, schedule_gy = [], []
-    pre_tox, peak_tox, post_tox, trace_steps = [], [], [], []
-    for t in range(T):
-        k = choice_table[t][s]
-        pk = s + tox[k]
-        nxt = compute_next_toxicity(s, tox[k], R)
-        dose_indices.append(k)
-        schedule_gy.append(doses[k])
-        pre_tox.append(s)
-        peak_tox.append(pk)
-        post_tox.append(nxt)
-        trace_steps.append(
-            f"Day {t + 1} (t={t}): s={s} -> {doses[k]:.1f} Gy (idx={k}, +{tox[k]} tox, +{kill[k]:.1f} kill) -> peak={pk} -> next={nxt}"
-        )
-        s = nxt
-
-    return {
-        "method_name": "Dynamic Programming (Preview)",
-        "max_kill": dp_table[0][s0],
-        "dose_indices": dose_indices,
-        "schedule_gy": schedule_gy,
-        "pre_tox": pre_tox,
-        "peak_tox": peak_tox,
-        "post_tox": post_tox,
-        "trace_steps": trace_steps,
-        "dp_table": dp_table,
-        "choice_table": choice_table,
-    }
-
-
 def _run_dp_solver(params):
-    """Run live DP solver if ready; otherwise use mock/preview fallback."""
-    try:
-        from core.backtracking import reconstruct_schedule
-        from core.dp_solver import compute_dp_tables
-
-        dp_table, choice_table = compute_dp_tables(params)
-        return reconstruct_schedule(params, dp_table, choice_table), "Live DP"
-    except (NotImplementedError, ImportError):
-        if _is_benchmark_params(params):
-            return get_mock_dp_result(), "Mock DP (benchmark)"
-        return _fallback_dp_solve(params), "Preview DP (fallback)"
+    """Run live bottom-up DP solver and schedule reconstruction."""
+    dp_table, choice_table = compute_dp_tables(params)
+    return reconstruct_schedule(params, dp_table, choice_table), "Live DP"
 
 
 def _run_greedy_solver(params):
-    """Run live Greedy Max-Kill solver; fall back to mock on benchmark."""
-    try:
-        from core.greedy_baselines import solve_greedy_max_kill
-
-        return solve_greedy_max_kill(params)
-    except (NotImplementedError, ImportError):
-        if _is_benchmark_params(params):
-            return get_mock_greedy_result()
-        return None
-
-
-def _build_heatmap_figure(params, dp_result):
-    """Build Role 3 DP heatmap, or a fast simple preview if unavailable."""
-    try:
-        from ui.dp_heatmap import plot_dp_heatmap
-
-        # Role 3's heatmap expects 'schedule' and 'total_kill' keys as well
-        safe_res = dict(dp_result)
-        safe_res.setdefault("schedule", dp_result.get("schedule_gy", []))
-        safe_res.setdefault("total_kill", dp_result.get("max_kill", 0.0))
-        fig = plot_dp_heatmap(params, safe_res)
-
-        # Move legend outside the heatmap grid so it never hides table cells
-        if fig.axes:
-            ax = fig.axes[0]
-            leg = ax.get_legend()
-            if leg is not None:
-                handles, labels = ax.get_legend_handles_labels()
-                leg.remove()
-                ax.legend(
-                    handles,
-                    labels,
-                    loc="lower center",
-                    bbox_to_anchor=(0.5, 1.01),
-                    ncol=2,
-                    fontsize=8.5,
-                    frameon=True,
-                    facecolor="white",
-                    edgecolor="#DDE3EA",
-                )
-                ax.set_title(
-                    ax.get_title(),
-                    pad=30,
-                    fontsize=10.5,
-                    color=PALETTE["navy"],
-                    fontweight="bold",
-                )
-        return fig, True
-    except (NotImplementedError, ImportError):
-        dp_table = dp_result.get("dp_table", [])
-        fig = Figure(figsize=(7.6, 4.8), dpi=100, facecolor="white")
-        ax = fig.add_subplot(111)
-        if dp_table:
-            arr = np.array(dp_table, dtype=float)
-            im = ax.imshow(arr, aspect="auto", cmap="Blues", origin="lower")
-            fig.colorbar(im, ax=ax, label="Remaining Kill")
-            ax.set_xlabel("Starting OAR Toxicity (s)")
-            ax.set_ylabel("Session (t)")
-            ax.set_title("DP Table Preview")
-            fig.tight_layout()
-        else:
-            ax.axis("off")
-            ax.text(0.5, 0.5, "No DP table data.", ha="center", va="center")
-        return fig, False
+    """Run live Greedy Max-Kill baseline solver."""
+    return solve_greedy_max_kill(params)
 
 
 def _apply_clean_palette(app):
@@ -271,9 +121,9 @@ class PlotTab(QWidget):
         self.toolbar = None
         self.current_fig = None
 
-    def show_figure(self, fig, refit=False):
+    def show_figure(self, fig):
         if self.current_fig is not None:
-            plt.close(self.current_fig)
+            self.current_fig.clear()
         self.current_fig = fig
 
         if self.canvas is None:
@@ -284,20 +134,13 @@ class PlotTab(QWidget):
             self.vbox.addWidget(self.toolbar)
             self.vbox.addWidget(self.canvas)
         else:
-            # Keep the canvas pixel size & DPI locked across Run/Reset on HiDPI screens
-            dpr = self.canvas.device_pixel_ratio
-            if hasattr(fig, "_original_dpi"):
-                fig._set_dpi(fig._original_dpi * dpr, forward=False)
-            w_px = self.canvas.width() * dpr
-            h_px = self.canvas.height() * dpr
+            w_px = self.canvas.width()
+            h_px = self.canvas.height()
             if w_px > 100 and h_px > 100:
                 fig.set_size_inches(w_px / fig.dpi, h_px / fig.dpi, forward=False)
             self.canvas.figure = fig
             fig.set_canvas(self.canvas)
             self.toolbar.update()
-
-        if refit:
-            fig.subplots_adjust(left=0.08, right=0.95, top=0.79, bottom=0.14)
 
         self.canvas.draw()
 
@@ -612,9 +455,7 @@ class RadiotherapyGUI(QMainWindow):
         if index == 0:
             self.schedule_tab.show_figure(plot_clinical_schedule(params, dp_result, greedy_result))
         elif index == 1:
-            fig, is_live = _build_heatmap_figure(params, dp_result)
-            self.heatmap_tab.show_figure(fig, refit=True)
-            self.tabs.setTabText(1, "DP Heatmap" if is_live else "DP Heatmap (Preview)")
+            self.heatmap_tab.show_figure(plot_dp_heatmap(params, dp_result))
         self.dirty_tabs[index] = False
 
     def run_optimization(self, action="Run"):

@@ -8,43 +8,16 @@ import time
 
 from matplotlib.figure import Figure
 
-from core.constants import EPS, PALETTE
-from core.contract import compute_next_toxicity, is_dose_feasible
+from core.constants import PALETTE
+from core.dp_solver import compute_dp_tables
 from core.greedy_baselines import solve_greedy_efficiency, solve_greedy_max_kill
 from core.radiobiology import build_lq_dose_tables
 
 
-def _fallback_dp_kill(params):
-    """Local bottom-up DP helper used only if Member 2's solver is still TODO."""
-    T = params["T"]
-    M_max = params["M_max"]
-    R = params["R"]
-    tox = params["tox"]
-    kill = params["kill"]
-
-    dp = [[0.0] * (M_max + 1) for _ in range(T + 1)]
-    for t in range(T - 1, -1, -1):
-        for s in range(M_max + 1):
-            best = 0.0
-            for k in range(len(tox)):
-                if is_dose_feasible(s, tox[k], M_max):
-                    nxt = compute_next_toxicity(s, tox[k], R)
-                    cand = kill[k] + dp[t + 1][nxt]
-                    if cand > best + EPS:
-                        best = cand
-            dp[t][s] = best
-    return dp[0][params["s0"]]
-
-
 def _solve_dp_kill(params):
-    """Use live Role 2 compute_dp_tables, falling back if NotImplementedError."""
-    try:
-        from core.dp_solver import compute_dp_tables
-
-        dp_table, _ = compute_dp_tables(params)
-        return dp_table[0][params["s0"]], True
-    except NotImplementedError:
-        return _fallback_dp_kill(params), False
+    """Compute optimal total tumor kill using Member 2's live DP solver."""
+    dp_table, _ = compute_dp_tables(params)
+    return dp_table[0][params["s0"]]
 
 
 def _base_lq_params(T=10, M_max=8, R=2, s0=0):
@@ -88,13 +61,10 @@ def run_recovery_sweep(output_dir="figures_out"):
     dp_kills = []
     gr_kills = []
     gr_effs = []
-    used_live = True
 
     for r in r_values:
         params = _base_lq_params(T=10, M_max=8, R=r, s0=0)
-        dp_val, is_live = _solve_dp_kill(params)
-        used_live = used_live and is_live
-        dp_kills.append(dp_val)
+        dp_kills.append(_solve_dp_kill(params))
         gr_kills.append(solve_greedy_max_kill(params)["max_kill"])
         gr_effs.append(solve_greedy_efficiency(params)["max_kill"])
 
@@ -108,7 +78,7 @@ def run_recovery_sweep(output_dir="figures_out"):
         title="DP vs. Greedy Across Recovery Rate R (T=10, M_max=8)",
         out_path=out_path,
     )
-    return {"R": r_values, "dp": dp_kills, "greedy_kill": gr_kills, "greedy_eff": gr_effs, "live": used_live}
+    return {"R": r_values, "dp": dp_kills, "greedy_kill": gr_kills, "greedy_eff": gr_effs, "live": True}
 
 
 def run_mmax_sweep(output_dir="figures_out"):
@@ -120,8 +90,7 @@ def run_mmax_sweep(output_dir="figures_out"):
 
     for m_max in m_values:
         params = _base_lq_params(T=10, M_max=m_max, R=2, s0=0)
-        dp_val, _ = _solve_dp_kill(params)
-        dp_kills.append(dp_val)
+        dp_kills.append(_solve_dp_kill(params))
         gr_kills.append(solve_greedy_max_kill(params)["max_kill"])
         gr_effs.append(solve_greedy_efficiency(params)["max_kill"])
 
@@ -176,8 +145,7 @@ def run_all_sweeps(output_dir="figures_out"):
     m_res = run_mmax_sweep(output_dir)
     t_res = run_runtime_scaling(output_dir)
 
-    source = "live core/dp_solver.py" if r_res["live"] else "local fallback (Member 2 DP not implemented yet)"
-    print(f"Sweeps complete using {source}.")
+    print("Sweeps complete using live core/dp_solver.py.")
     print(f"Saved charts to: {output_dir}/ (sweep_recovery.png, sweep_mmax.png, runtime_scaling.png)")
     return {"recovery": r_res, "mmax": m_res, "runtime": t_res}
 
