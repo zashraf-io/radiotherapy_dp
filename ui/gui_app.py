@@ -169,7 +169,34 @@ def _build_heatmap_figure(params, dp_result):
         safe_res = dict(dp_result)
         safe_res.setdefault("schedule", dp_result.get("schedule_gy", []))
         safe_res.setdefault("total_kill", dp_result.get("max_kill", 0.0))
-        return plot_dp_heatmap(params, safe_res), True
+        fig = plot_dp_heatmap(params, safe_res)
+
+        # Move legend outside the heatmap grid so it never hides table cells
+        if fig.axes:
+            ax = fig.axes[0]
+            leg = ax.get_legend()
+            if leg is not None:
+                handles, labels = ax.get_legend_handles_labels()
+                leg.remove()
+                ax.legend(
+                    handles,
+                    labels,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 1.01),
+                    ncol=2,
+                    fontsize=8.5,
+                    frameon=True,
+                    facecolor="white",
+                    edgecolor="#DDE3EA",
+                )
+                ax.set_title(
+                    ax.get_title(),
+                    pad=30,
+                    fontsize=10.5,
+                    color=PALETTE["navy"],
+                    fontweight="bold",
+                )
+        return fig, True
     except (NotImplementedError, ImportError):
         dp_table = dp_result.get("dp_table", [])
         fig = Figure(figsize=(7.6, 4.8), dpi=100, facecolor="white")
@@ -252,21 +279,25 @@ class PlotTab(QWidget):
         if self.canvas is None:
             self.canvas = FigureCanvasQTAgg(fig)
             self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            self.canvas.setMinimumSize(320, 260)
             self.toolbar = NavigationToolbar2QT(self.canvas, self)
             self.vbox.addWidget(self.toolbar)
             self.vbox.addWidget(self.canvas)
         else:
+            # Keep the canvas pixel size & DPI locked across Run/Reset on HiDPI screens
+            dpr = self.canvas.device_pixel_ratio
+            if hasattr(fig, "_original_dpi"):
+                fig._set_dpi(fig._original_dpi * dpr, forward=False)
+            w_px = self.canvas.width() * dpr
+            h_px = self.canvas.height() * dpr
+            if w_px > 100 and h_px > 100:
+                fig.set_size_inches(w_px / fig.dpi, h_px / fig.dpi, forward=False)
             self.canvas.figure = fig
             fig.set_canvas(self.canvas)
             self.toolbar.update()
 
-        # Fit figure to widget size and give large heatmaps room for title/footer
-        w_px = self.width() - 16
-        h_px = self.height() - 48
-        if w_px > 100 and h_px > 100:
-            fig.set_size_inches(w_px / fig.dpi, h_px / fig.dpi, forward=False)
         if refit:
-            fig.subplots_adjust(left=0.08, right=0.95, top=0.86, bottom=0.14)
+            fig.subplots_adjust(left=0.08, right=0.95, top=0.79, bottom=0.14)
 
         self.canvas.draw()
 

@@ -161,7 +161,13 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
     ax_dose.set_ylim(0, max(1.0, max_dose * 1.28))
     ax_dose.set_ylabel("Daily Dose (Gy)", fontsize=9.5, fontweight="bold", color=PALETTE["text_dark"])
     ax_dose.set_title("Daily Fractionated Dose Schedule", fontsize=10, fontweight="bold", color=PALETTE["text_dark"], loc="left", pad=6)
-    ax_dose.legend(loc="upper right", frameon=True, facecolor="white", edgecolor=PALETTE["slate_grid"], fontsize=8.5)
+    ax_dose.legend(
+        loc="lower right",
+        bbox_to_anchor=(1.0, 1.02),
+        ncol=2,
+        frameon=False,
+        fontsize=8.5,
+    )
     ax_dose.spines["top"].set_visible(False)
     ax_dose.spines["right"].set_visible(False)
     ax_dose.spines["left"].set_color(PALETTE["slate_grid"])
