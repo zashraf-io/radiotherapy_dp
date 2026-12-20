@@ -2,12 +2,12 @@
 
 % ============================================================================
 % IEEE-Style 2-Column Overleaf Template (Zero External .cls Dependencies)
-% Compiles cleanly on Overleaf default (pdfLaTeX) AND LuaLaTeX/XeLaTeX.
+% Compiles cleanly on Overleaf (pdfLaTeX / LuaLaTeX / XeLaTeX) AND local LuaLaTeX.
 % Course: SBEG 207 -- Introduction to Algorithms (Cairo University SBME)
 % Project: Optimal Radiotherapy Fractionation & Organ Toxicity Control via DP
 % ============================================================================
 
-\usepackage[a4paper, top=18mm, bottom=20mm, left=16mm, right=16mm, columnsep=6.5mm]{geometry}
+\usepackage[a4paper, top=17mm, bottom=18mm, left=15mm, right=15mm, columnsep=6.5mm]{geometry}
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[utf8]{inputenc}
@@ -16,19 +16,32 @@
   \usepackage{lmodern}
 \else
   \usepackage{fontspec}
-  \usepackage[english, bidi=basic]{babel}
-  \babelprovide[import]{arabic}
-  \ifLuaTeX
-    \relax 
-    \babelfont[arabic]{rm}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Naskh Arabic}
-    \babelfont[arabic]{sf}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Sans Arabic}
-  \else
-    \babelfont[arabic]{rm}{Noto Naskh Arabic}
-    \babelfont[arabic]{sf}{Noto Sans Arabic}
-  \fi
-  \newcommand{\AR}[1]{\foreignlanguage{arabic}{#1}}
+  \IfFileExists{babel-arabic.ini}{%
+    \usepackage[english, bidi=basic]{babel}
+    \babelprovide[import]{arabic}
+    \ifLuaTeX
+      \babelfont[arabic]{rm}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Naskh Arabic}
+      \babelfont[arabic]{sf}[Renderer=HarfBuzz, RawFeature={fallback=latin}]{Noto Sans Arabic}
+    \else
+      \babelfont[arabic]{rm}{Noto Naskh Arabic}
+      \babelfont[arabic]{sf}{Noto Sans Arabic}
+    \fi
+    \newcommand{\AR}[1]{\foreignlanguage{arabic}{#1}}
+  }{%
+    \usepackage{polyglossia}
+    \setdefaultlanguage{english}
+    \setotherlanguage{arabic}
+    \ifLuaTeX
+      \newfontfamily\arabicfont[Script=Arabic, Renderer=HarfBuzz]{Noto Naskh Arabic}
+    \else
+      \newfontfamily\arabicfont[Script=Arabic]{Noto Naskh Arabic}
+    \fi
+    \newcommand{\AR}[1]{\textarabic{#1}}
+  }
 \fi
 \usepackage{amsmath, amssymb, mathtools}
+% Restore standard math \times glyph (arabi overrides \times in pdfLaTeX)
+\AtBeginDocument{\let\times\relax\mathchardef\times="2202\relax}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{graphicx}
@@ -38,13 +51,19 @@
 \usepackage{caption}
 \usepackage{hyperref}
 
-% Disable awkward hyphenation across narrow 2-column lines
+% Locate curated figures cleanly both locally from documentation/ and on Overleaf
+\graphicspath{{../figures_out/}{figures_out/}}
+
+% Disable awkward hyphenation across narrow 2-column lines; keep bottom clean
 \hyphenpenalty=10000
 \exhyphenpenalty=10000
+\emergencystretch=1.5em
+\raggedbottom
 
 % Vertical spacing tuned for crisp academic 2-column readability
-\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\parskip}{3.5pt plus 1pt minus 1pt}
 \setlength{\parindent}{1em}
+\captionsetup{font=footnotesize, labelfont=bf}
 
 % Calm Navy & Sky-Blue Academic Palette
 \definecolor{ieeenavy}{RGB}{20, 54, 93}
@@ -74,61 +93,40 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}
 
-% Reusable Teammate Placeholder Box (Delete this call once your section is written)
-\newcommand{\membertodo}[2]{%
-  \vspace{4pt}\noindent\fcolorbox{todoborder}{todobg}{%
-    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
-      \vspace{2pt}\footnotesize\textbf{\color{ieeenavy}\{#1 --- PLACEHOLDER\}} #2\vspace{2pt}%
-    }%
-  }\vspace{4pt}%
-}
-
-% Reusable Figure Placeholder Box (Replace with \includegraphics[width=\linewidth]{fig.png})
-\newcommand{\figplaceholder}[2]{%
-  \noindent\fcolorbox{mutedtext}{figbg}{%
-    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
-      \centering\vspace{16pt}%
-      \footnotesize\textbf{\color{ieeenavy}#1}\\\vspace{4pt}%
-      \color{mutedtext}\textit{#2}%
-      \vspace{16pt}%
-    }%
-  }%
-}
-
 % Full-width title/author block macro (avoids square-bracket parsing issues inside \twocolumn[...])
 \newcommand{\makeieeetitleblock}{%
   \begin{center}
-    {\LARGE\bfseries Optimal Radiotherapy Fractionation and Organ Toxicity Control\\using Bottom-Up Dynamic Programming\par}
-    \vspace{6pt}
-    {\small\color{mutedtext} SBEG 207: Introduction to Algorithms --- Fall 2026 Project Report (Target Length: 5--7 Pages)\par}
-    \vspace{10pt}
+    {\Large\bfseries Optimal Radiotherapy Fractionation and Organ Toxicity Control\\using Bottom-Up Dynamic Programming\par}
+    \vspace{5pt}
+    {\small\color{mutedtext} SBEG 207: Introduction to Algorithms --- Fall 2026 Project Report\par}
+    \vspace{9pt}
 
     % ----------------------------------------------------------------------
-    % TEAM MEMBERS: Replace placeholder names and student codes below
+    % TEAM MEMBERS
     % ----------------------------------------------------------------------
     \renewcommand{\arraystretch}{1.15}
     \begin{tabular}{@{}p{0.31\textwidth}p{0.31\textwidth}p{0.31\textwidth}@{}}
       \centering\AR{\textbf{زياد أشرف مصطفى عبدالعواد}} & \centering\AR{\textbf{الاسم الثاني}} & \centering\AR{\textbf{الاسم الثالث}} \tabularnewline
       \centering\footnotesize Code: \texttt{91250272} & \centering\footnotesize Code: \texttt{[ID-2]} & \centering\footnotesize Code: \texttt{[ID-3]} \tabularnewline
       \centering\footnotesize\color{mutedtext} Sec.~I: Clinical Model \& Greedy & \centering\footnotesize\color{mutedtext} Sec.~II: Bottom-Up DP Engine & \centering\footnotesize\color{mutedtext} Sec.~III: Backtracking \& Proof \tabularnewline
-      \addlinespace[6pt]
+      \addlinespace[5pt]
       \centering\AR{\textbf{الاسم الرابع}} & \centering\AR{\textbf{الاسم الخامس}} & \centering\AR{\textbf{الاسم السادس}} \tabularnewline
       \centering\footnotesize Code: \texttt{[ID-4]} & \centering\footnotesize Code: \texttt{[ID-5]} & \centering\footnotesize Code: \texttt{[ID-6]} \tabularnewline
       \centering\footnotesize\color{mutedtext} Sec.~IV: PySide6 GUI \& Demo & \centering\footnotesize\color{mutedtext} Sec.~V: Clinical Tests \& Stress & \centering\footnotesize\color{mutedtext} Sec.~VI: Sweeps \& Integration \tabularnewline
     \end{tabular}
-    \vspace{8pt}
+    \vspace{7pt}
 
     {\small\textit{Department of Systems and Biomedical Engineering (SBME), Faculty of Engineering, Cairo University, Giza, Egypt}\par}
-    \vspace{8pt}
+    \vspace{7pt}
   \end{center}
 
-  \noindent\textbf{\textit{Abstract}---}\textit{[Member 6 writes final 120--150 word abstract after Sections I--VI are complete. Summarize the radiotherapy fractionation trade-off between Linear-Quadratic tumor cell kill and Organ-at-Risk (OAR) toxicity with overnight tissue repair, why myopic Greedy schedules fail, our $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ bottom-up 2D Dynamic Programming formulation, PySide6 visualization tool, and key quantitative gain over Greedy baselines.]}
+  \noindent\textbf{\textit{Abstract}---}\textit{External-beam radiotherapy (EBRT) fractionation requires balancing non-linear Linear-Quadratic (LQ) tumor cell kill against acute toxicity to nearby Organs-at-Risk (OARs) that repair partially overnight. Myopic Greedy heuristics fail under this coupled dynamics: Max-Kill Greedy triggers early toxicity spikes that force wasted rest days, while Max-Efficiency Greedy persistently under-doses even when headroom remains. We design and implement a modular bottom-up 2D Dynamic Programming (DP) planner in Python solving the constrained horizon in $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time and $\Theta(T \cdot M_{\max})$ space, paired with $\Theta(T)$ schedule backtracking, ALARA tie-breaking, and an interactive PySide6 visualization dashboard. Across four clinical presets---including a 3-day benchmark, a 15-day spinal cord OAR protocol, a pediatric tight-ceiling regimen, and a zero-recovery budget---DP outperforms Max-Kill Greedy by $+2.5\%$ to $+14.0\%$ and Max-Efficiency Greedy by up to $+91.4\%$. All 55 automated \texttt{pytest} checks pass, including 50/50 exact matches against an exhaustive brute-force oracle ($T \le 6$), with empirical runtimes under $3.0\text{ ms}$ up to $T \cdot M_{\max} = 2400$.}
 
   \vspace{4pt}
   \noindent\textbf{\textit{Index Terms}---}\textit{Dynamic Programming, External-Beam Radiotherapy, Dose Fractionation, Linear-Quadratic Model, Organ-at-Risk Toxicity, Clinical Decision Support.}
-  \vspace{10pt}
+  \vspace{8pt}
   \hrule
-  \vspace{10pt}
+  \vspace{8pt}
 }
 
 \begin{document}
@@ -136,7 +134,7 @@
 \twocolumn[\makeieeetitleblock]
 
 % ============================================================================
-% SECTION I -- MEMBER 1 (COMPLETE)
+% SECTION I -- MEMBER 1
 % ============================================================================
 \section{Biomedical Problem Description and Why Greedy Fails}
 
@@ -148,11 +146,10 @@ In clinical radiobiology, biological response to a single fraction dose $d$ (in 
   \text{Kill}(d) &= d\left(1 + \frac{d}{(\alpha/\beta)_{\text{tumor}}}\right), \label{eq:lq_kill} \\
   \text{Tox}(d) &= \max\!\left(1,\; \operatorname{round}\!\left(\gamma\, \text{BED}_{\text{OAR}}(d)\right)\right), \label{eq:lq_tox}
 \end{align}
-where $\text{BED}_{\text{OAR}}(d) = d\bigl(1 + d/(\alpha/\beta)_{\text{OAR}}\bigr)$,
-$\gamma > 0$ scales OAR BED to integer toxicity units (default $\gamma = 1.5$) and the $\max(1, \cdot)$ clamp ensures that no positive radiation dose incurs zero toxicity. Between consecutive sessions, healthy tissue recovers by a fixed overnight repair rate $R$, provided acute OAR toxicity during irradiation never breaches the clinical safety ceiling $M_{\max}$.
+where $\text{BED}_{\text{OAR}}(d) = d\bigl(1 + d/(\alpha/\beta)_{\text{OAR}}\bigr)$, $\gamma > 0$ scales OAR BED to integer toxicity units (default $\gamma = 1.5$), and the $\max(1, \cdot)$ clamp ensures that no positive radiation dose incurs zero toxicity. Between consecutive sessions, healthy tissue recovers by a fixed overnight repair rate $R$, provided acute OAR toxicity during irradiation never breaches the clinical safety ceiling $M_{\max}$.
 
 \subsection{Related Work}
-Conventional clinical fractionation relies on standardized uniform regimens (typically $2\text{ Gy}$ per day over $5\text{--}7$ weeks), which are straightforward to administer but cannot adapt to patient-specific recovery rates or tight OAR ceilings. To personalize dosing, mathematical optimization studies have formulated LQ fractionation as continuous linear or convex programs~\cite{saberian2015}, deriving closed-form conditions for when uniform hyperfractionation outperforms hypofractionation. When treatment schedules must account for time-dependent biological dynamics—such as tumor repopulation, discrete clinical dose steps, or bounded recovery—researchers have turned to Dynamic Programming (DP)~\cite{bortfeld2015}. Unlike heuristic greedy scheduling, discrete state-space DP naturally enforces non-linear LQ responses, hard acute safety ceilings, and clamped tissue recovery without requiring convexity or differentiability.
+Conventional clinical fractionation relies on standardized uniform regimens (typically $2\text{ Gy}$ per day over $5\text{--}7$ weeks), which are straightforward to administer but cannot adapt to patient-specific recovery rates or tight OAR ceilings. To personalize dosing, mathematical optimization studies have formulated LQ fractionation as continuous linear or convex programs~\cite{saberian2015}, deriving closed-form conditions for when uniform hyperfractionation outperforms hypofractionation. When treatment schedules must account for time-dependent biological dynamics---such as tumor repopulation, discrete clinical dose steps, or bounded recovery---researchers have turned to Dynamic Programming (DP)~\cite{bortfeld2015}. Unlike heuristic greedy scheduling, discrete state-space DP naturally enforces non-linear LQ responses, hard acute safety ceilings, and clamped tissue recovery without requiring convexity or differentiability.
 
 \subsection{Formal Problem Definition (Inputs and Outputs)}
 Let $T \in \mathbb{Z}^+$ be the number of daily sessions and $\mathcal{D} = \{d_0, d_1, \dots, d_{K-1}\}$ be the discrete set of deliverable doses in Gy, always including a rest option $d_0 = 0$. Each option $k \in \{0, \dots, K-1\}$ carries a non-negative tumor cell kill $\text{Kill}[k] \in \mathbb{R}_{\ge 0}$ and an integer acute OAR toxicity $\text{Tox}[k] \in \mathbb{Z}_{\ge 0}$, with $\text{Kill}[0] = 0$ and $\text{Tox}[0] = 0$. Given initial pre-treatment toxicity $s_0 \in \{0, \dots, M_{\max}\}$, acute safety ceiling $M_{\max} \in \mathbb{Z}_{\ge 0}$, and overnight recovery $R \in \mathbb{Z}_{\ge 0}$, the planner must output a sequence of dose indices $\mathbf{k}^* = (k_0^*, \dots, k_{T-1}^*)$ and corresponding doses $(d_{k_0^*}, \dots, d_{k_{T-1}^*})$ that maximize cumulative tumor cell kill:
@@ -167,7 +164,7 @@ subject to two constraints at every session $t \in \{0, \dots, T-1\}$:
 Checking $s_t + \text{Tox}[k_t] \le M_{\max}$ prior to subtracting $R$ prevents unsafe acute toxicity spikes during beam delivery, even if overnight recovery would later bring the state back within bounds.
 
 \subsection{Why Dynamic Programming Is Necessary}
-A naive exhaustive search over $K$ dose choices across $T$ sessions evaluates $O(K^T)$ schedules, which becomes intractable even for a standard $15$-session regimen ($5^{15} \approx 3 \times 10^{10}$ paths). At the same time, myopic Greedy heuristics fail to guarantee optimality because the clamped state transition $s_{t+1} = \max(0, s_t + \text{Tox}[k_t] - R)$ couples today's dose directly to tomorrow's feasible action set. Distinct dose histories frequently converge onto the same $(t, s)$ pair—creating overlapping subproblems whose optimal remaining kill depends solely on the current day $t$ and toxicity state $s$.
+A naive exhaustive search over $K$ dose choices across $T$ sessions evaluates $O(K^T)$ schedules, which becomes intractable even for a standard $15$-session regimen ($5^{15} \approx 3 \times 10^{10}$ paths). At the same time, myopic Greedy heuristics fail to guarantee optimality because the clamped state transition $s_{t+1} = \max(0, s_t + \text{Tox}[k_t] - R)$ couples today's dose directly to tomorrow's feasible action set. Distinct dose histories frequently converge onto the same $(t, s)$ pair---creating overlapping subproblems whose optimal remaining kill depends solely on the current day $t$ and toxicity state $s$.
 
 To demonstrate why Greedy fails, we implement two standard heuristics in \texttt{core/greedy\_baselines.py}: \textit{Max-Kill Greedy} (choosing the feasible dose with the largest immediate $\text{Kill}[k]$) and \textit{Max-Efficiency Greedy} (choosing the feasible dose with the highest ratio $\text{Kill}[k] / \text{Tox}[k]$). Consider our canonical 3-day counterexample ($T=3$, $M_{\max}=5$, $R=2$, $s_0=0$) with $\mathcal{D} = \{0, 1, 2\}\text{ Gy}$, $\text{Tox} = [0, 3, 5]$, and $\text{Kill} = [0, 11, 19]$. Here, the $2.0\text{ Gy}$ option has both the highest immediate kill ($19.0 > 11.0$) and the highest kill-to-toxicity ratio ($19.0/5 = 3.80 > 11.0/3 \approx 3.67$). Consequently, both Greedy heuristics select $2.0\text{ Gy}$ on Day~1, pushing toxicity to the ceiling ($5$) and leaving $s_1 = 3$ after recovery. On Day~2, neither $1.0\text{ Gy}$ ($3+3>5$) nor $2.0\text{ Gy}$ ($3+5>5$) is feasible, forcing a wasted rest day ($0.0\text{ Gy}$). As summarized in Table~\ref{tab:greedy_counterexample}, both Greedy baselines achieve only $30.0$ total kill, whereas moderating Day~1 to $1.0\text{ Gy}$ allows three consecutive $1.0\text{ Gy}$ fractions totaling $33.0$ kill ($+10.0\%$ improvement).
 
@@ -205,9 +202,16 @@ For $t = T - 1$ down to $0$ and each state $s \in \{0, \dots, M_{\max}\}$, we ev
 \begin{equation}
   DP[t][s] = \max_{\substack{0 \le k < |\mathcal{D}| \\ s + \text{Tox}[k] \le M_{\max}}} \Bigl(\text{Kill}[k] + DP[t{+}1][s']\Bigr),
 \end{equation}
-where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9}$ retain the lower dose index $k$ following the clinical ALARA (As Low As Reasonably Achievable) principle.
+where $s' = \max(0,\, s + \text{Tox}[k] - R)$. In \texttt{core/dp\_solver.py} (\texttt{compute\_dp\_tables}), inputs are validated first via \texttt{validate\_params(params)}, and two 2D tables are allocated: \texttt{dp\_table} of shape $(T+1)\times(M_{\max}+1)$ initialized to $0.0$ and \texttt{choice\_table} of shape $T\times(M_{\max}+1)$.
 
-\membertodo{Member 2 --- Sec.~II-B}{Briefly describe the bottom-up filling order (row $t = T-1$ up to $t = 0$), how $\text{choice}[t][s]$ stores the optimal dose index $k$, and walk through 2--3 representative cells of Table~\ref{tab:dp_benchmark}.}
+The table is filled bottom-up by iterating session row $t$ from $T-1$ down to $0$ and toxicity column $s$ from $0$ to $M_{\max}$, so row $t+1$ is completely finalized before computing row $t$. Three strict invariants govern every inner loop over $k \in \{0, \dots, |\mathcal{D}|-1\}$:
+\begin{enumerate}
+  \item \textbf{Integer Pointer Storage:} \texttt{choice\_table[t][s]} stores the integer option index $k$ rather than the floating-point Gy value, preventing precision drift during reconstruction.
+  \item \textbf{Acute Safety Before Recovery:} \texttt{is\_dose\_feasible(s, tox[k], M\_max)} rejects any option where $s + \text{Tox}[k] > M_{\max}$ \textit{before} calling \texttt{compute\_next\_toxicity(s, tox[k], R)}. Because option $k=0$ (rest) has $\text{Tox}[0]=0$, every valid state $s \le M_{\max}$ always has at least one feasible action.
+  \item \textbf{ALARA Tie-Breaking:} Scanning $k$ in ascending dose order, the incumbent is updated only when $\text{candidate\_kill} > \text{best\_kill} + \varepsilon$ ($\varepsilon = 10^{-9}$), strictly retaining the lower radiation dose whenever two actions yield equal kill within floating-point tolerance.
+\end{enumerate}
+
+Table~\ref{tab:dp_benchmark} illustrates the resulting $4 \times 6$ table on the 3-day benchmark. On the final session ($t=2$), state $s=0$ permits all three options ($k=0,1,2$), so $k=2$ attains $19.0 + DP[3][3] = 19.0$, whereas states $s \ge 3$ can only select rest ($k=0$). Moving up to $t=1$ at $s=1$, option $k=2$ is infeasible ($1+5=6>5$), $k=0$ yields $0 + DP[2][0] = 19.0$, and $k=1$ yields $11.0 + DP[2][2] = 22.0$, recording $DP[1][1]=22.0$ and $\text{choice}[1][1]=1$. At the root $(t=0, s=0)$, taking $k=2$ achieves $19.0 + DP[1][3] = 30.0$, while moderating to $k=1$ reaches $11.0 + DP[1][1] = 33.0$, proving global optimality.
 
 \begin{table}[!htbp]
   \centering
@@ -231,94 +235,108 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 % ============================================================================
 \section{Backtracking, Correctness, and Complexity}
 
-\subsection{Schedule Reconstruction (Backtracking)}
-Once \texttt{choice\_table} is populated, the optimal regimen is recovered in a single forward pass starting from $s = s_0$. At session $t \in \{0, \dots, T-1\}$, the algorithm reads $k_t^* = \text{choice}[t][s]$, computes the acute peak toxicity $\text{peak}_t = s + \text{Tox}[k_t^*]$, confirms feasibility $\text{peak}_t \le M_{\max}$, and advances the state via the clamped repair rule $s \leftarrow \max(0,\; \text{peak}_t - R)$. Each step is appended to \texttt{trace\_steps} so the reconstructed schedule (dose sequence, per-session pre/peak/post toxicity, and total kill) is directly printable for both the GUI execution-trace tab and the report.
-
-Applied to the 3-day benchmark (Table~\ref{tab:dp_benchmark}), the walk begins at $(t, s) = (0, 0)$ and reads $\text{choice}[0][0] = 1$ (i.e.\ $d = 1.0\text{ Gy}$), giving $\text{peak} = 0 + 3 = 3 \le 5$ and $s_1 = \max(0, 3 - 2) = 1$. From $(1, 1)$ it reads $\text{choice}[1][1] = 1$, giving $\text{peak} = 1 + 3 = 4$ and $s_2 = 2$. From $(2, 2)$ it reads $\text{choice}[2][2] = 1$, giving $\text{peak} = 2 + 3 = 5 = M_{\max}$ and $s_3 = 3$. The reconstructed schedule is therefore $[1.0, 1.0, 1.0]\text{ Gy}$ with cumulative kill $11 + 11 + 11 = 33.0$ and peak OAR toxicity $5/5$ — matching the DP value $DP[0][0] = 33.0$ exactly. Fig.~\ref{fig:dp_heatmap} overlays these four states as a directed arrow path on the heatmap, and this same trace is what the GUI renders line-by-line under the \textit{Execution Trace} tab.
-
-\begin{figure}[!htbp]
+\begin{figure*}[t]
   \centering
-  \figplaceholder{Figure 1 Placeholder: 2D DP Table Heatmap \& Backtracking Path}{Member 3: Replace with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{dp\_heatmap.png\}} exported from \texttt{ui/dp\_heatmap.py}.}
-  \caption{Annotated bottom-up 2D DP table heatmap with overlaid optimal backtracking state-transition arrows on the 3-day benchmark.}
+  \includegraphics[width=0.84\textwidth]{gui_heatmap.png}
+  \caption{Annotated bottom-up $4 \times 6$ DP table heatmap (\texttt{ui/dp\_heatmap.py}) embedded in the PySide6 dashboard on the 3-day benchmark. Outlined cells and red arrows trace the optimal backtracking trajectory $(0,0) \to (1,1) \to (2,2) \to (3,3)$, matching Table~\ref{tab:dp_benchmark} cell-for-cell.}
   \label{fig:dp_heatmap}
-\end{figure}
+\end{figure*}
+
+\subsection{Schedule Reconstruction (Backtracking)}
+Once \texttt{choice\_table} is populated, \texttt{reconstruct\_schedule} in \texttt{core/backtracking.py} recovers the optimal regimen in a single forward pass starting from $s = s_0$. At session $t \in \{0, \dots, T-1\}$, the algorithm reads $k_t^* = \text{choice}[t][s]$, verifies that $k_t^*$ is a valid integer index and satisfies acute feasibility $\text{peak}_t = s + \text{Tox}[k_t^*] \le M_{\max}$, and advances the state via the clamped repair rule $s \leftarrow \max(0,\; \text{peak}_t - R)$. Each transition is appended as a readable string to \texttt{trace\_steps} (also formatted by \texttt{format\_trace(result)}) so the reconstructed schedule, per-session pre/peak/post toxicity, and total kill integrate seamlessly with both CLI output and the GUI trace tab.
+
+Applied to the 3-day benchmark (Table~\ref{tab:dp_benchmark}), the walk begins at $(t, s) = (0, 0)$ and reads $\text{choice}[0][0] = 1$ ($1.0\text{ Gy}$), giving $\text{peak} = 0 + 3 = 3 \le 5$ and $s_1 = \max(0, 3 - 2) = 1$. From $(1, 1)$ it reads $\text{choice}[1][1] = 1$, giving $\text{peak} = 1 + 3 = 4$ and $s_2 = 2$. From $(2, 2)$ it reads $\text{choice}[2][2] = 1$, giving $\text{peak} = 2 + 3 = 5 = M_{\max}$ and $s_3 = 3$. The reconstructed schedule is therefore $[1.0, 1.0, 1.0]\text{ Gy}$ with cumulative kill $11 + 11 + 11 = 33.0$ and peak OAR toxicity $5/5$---matching $DP[0][0] = 33.0$ exactly. Fig.~\ref{fig:dp_heatmap} displays these four states as an outlined directed trajectory over the full DP heatmap.
 
 \subsection{Correctness Argument (Optimal Substructure)}
 \begin{quote}
-\textit{Claim.} For every $(t, s) \in \{0, \dots, T\} \times \{0, \dots, M_{\max}\}$, $DP[t][s]$ equals the maximum cumulative kill achievable from session $t$ through $T-1$ starting from pre-session toxicity $s$. The pointer table \texttt{choice} recovers the corresponding optimal dose sequence in $O(T)$ time.
+\textit{Claim.} For every $(t, s) \in \{0, \dots, T\} \times \{0, \dots, M_{\max}\}$, $DP[t][s]$ equals the maximum cumulative kill achievable from session $t$ through $T-1$ starting from pre-session toxicity $s$, and \texttt{choice\_table} recovers the optimal dose sequence in $O(T)$ time.
 \end{quote}
 
 \noindent\textit{Proof (induction on remaining horizon $h = T - t$).}
 
-\noindent\textbf{Base case ($h = 0$, i.e.\ $t = T$).} No sessions remain, so the only feasible schedule is the empty one and both sides equal $0$, matching $DP[T][s] = 0$.
+\noindent\textbf{Base case ($h = 0$, i.e.\ $t = T$).} No sessions remain, so the only feasible schedule is empty and both sides equal $0$, matching $DP[T][s] = 0$.
 
-\noindent\textbf{Inductive step.} Assume $DP[t+1][s']$ is optimal for every $s' \in \{0, \dots, M_{\max}\}$. Fix $(t, s)$ and let $k^*$ attain the maximum in the recurrence, so $DP[t][s] = \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)]$ where $s_{\text{next}}(s, k) = \max(0,\, s + \text{Tox}[k] - R)$. Consider any feasible schedule from $(t, s)$ whose first action is some $k$ satisfying $s + \text{Tox}[k] \le M_{\max}$. Its total kill equals $\text{Kill}[k]$ plus the kill of the suffix starting from $(t+1, s_{\text{next}}(s, k))$. By the inductive hypothesis that suffix contributes at most $DP[t+1][s_{\text{next}}(s, k)]$, so the whole schedule yields at most $\text{Kill}[k] + DP[t+1][s_{\text{next}}(s, k)] \le \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)] = DP[t][s]$. Equality is attained by playing $k^*$ first and then following the optimal suffix. This is the standard optimal-substructure / cut-and-paste argument~\cite{clrs2022}: because future feasibility depends on the past only through the Markov state $s_{\text{next}}$, no history-dependent strategy can beat the DP value. $\blacksquare$
+\noindent\textbf{Inductive step.} Assume $DP[t+1][s']$ is optimal for every $s' \in \{0, \dots, M_{\max}\}$. Fix $(t, s)$ and let $k^*$ attain the maximum in the recurrence, so $DP[t][s] = \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)]$ where $s_{\text{next}}(s, k) = \max(0,\, s + \text{Tox}[k] - R)$. Consider any feasible schedule from $(t, s)$ whose first action $k$ satisfies $s + \text{Tox}[k] \le M_{\max}$. Its total kill equals $\text{Kill}[k]$ plus the kill of the suffix starting from $(t+1, s_{\text{next}}(s, k))$. By the inductive hypothesis, that suffix contributes at most $DP[t+1][s_{\text{next}}(s, k)]$, so the full schedule yields at most $\text{Kill}[k] + DP[t+1][s_{\text{next}}(s, k)] \le \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)] = DP[t][s]$. Equality is attained by selecting $k^*$ followed by the optimal suffix. By this standard cut-and-paste argument~\cite{clrs2022}, because future feasibility depends on prior sessions solely through the Markov state $s_{\text{next}}$, no history-dependent policy can exceed $DP[t][s]$. $\blacksquare$
 
-\noindent\textit{Reconstruction correctness.} Since $\text{choice}[t][s]$ stores an argmax $k^*$ of the recurrence at every $(t, s)$, the forward walk visits exactly the actions of an optimal schedule by induction on $t$. Hence its cumulative kill equals $DP[0][s_0]$ and its peak toxicity never exceeds $M_{\max}$, because each stored action was filtered by $s + \text{Tox}[k] \le M_{\max}$.
+\noindent\textit{Reconstruction correctness.} Because $\text{choice}[t][s]$ records a feasible argmax $k^*$ at every $(t, s)$, induction on $t$ guarantees that forward traversal accumulates exactly $DP[0][s_0]$ while maintaining $\text{peak}_t \le M_{\max}$ on every day.
 
 \subsection{Time and Space Complexity Analysis}
-Let $S = M_{\max} + 1$ be the number of toxicity states and $K = |\mathcal{D}|$ the number of dose options.
+Let $S = M_{\max} + 1$ be the number of discrete toxicity states and $K = |\mathcal{D}|$ be the number of dose options.
 
-\noindent\textit{DP fill.} The table has $T \cdot S$ interior states plus one terminal row. Each interior state maximizes over at most $K$ dose options, so the fill costs $\Theta(T \cdot S \cdot K) = \Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time — pseudo-polynomial in $M_{\max}$, and dramatically smaller than the exponential $O(K^T)$ exhaustive search it replaces (e.g.\ $5^{15} \approx 3 \times 10^{10}$ paths for a typical 15-session plan). Space is $\Theta(T \cdot M_{\max})$ for the two tables (\texttt{dp\_table} and \texttt{choice\_table}); rolling two rows would reduce the value table alone to $\Theta(M_{\max})$ but would lose backtracking.
+\noindent\textit{DP tabulation.} The solver evaluates $T \cdot S$ interior cells and maximizes over at most $K$ options per cell, requiring $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time---pseudo-polynomial in $M_{\max}$ and exponentially faster than $O(K^T)$ brute force. Storing \texttt{dp\_table} and \texttt{choice\_table} uses $\Theta(T \cdot M_{\max})$ space; rolling two rows would reduce value memory to $\Theta(M_{\max})$ but would sacrifice backtracking.
 
-\noindent\textit{Backtracking.} The forward reconstruction performs exactly $T$ indexed reads into \texttt{choice\_table} and $T$ state updates, costing $\Theta(T)$ time and $\Theta(T)$ space for the returned schedule and \texttt{trace\_steps}.
-
-\noindent\textit{End-to-end planner.} Combining both phases, \texttt{run\_planner} runs in $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time and $\Theta(T \cdot M_{\max})$ space — comfortably interactive on the benchmark grids used throughout the report ($T \le 30$, $M_{\max} \le 30$, $|\mathcal{D}| \le 6$).
+\noindent\textit{Backtracking and end-to-end pipeline.} Forward reconstruction in \texttt{reconstruct\_schedule} executes exactly $T$ table lookups and state updates in $\Theta(T)$ time and $\Theta(T)$ output space. End-to-end execution (\texttt{compute\_dp\_tables} followed by \texttt{reconstruct\_schedule}) therefore runs in $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time and $\Theta(T \cdot M_{\max})$ space.
 
 % ============================================================================
 % SECTION IV -- MEMBER 4
 % ============================================================================
 \section{Modular Implementation and PySide6 GUI}
 
-\subsection{Decoupled Architecture and Error Handling}
-To enable parallel development across six team members without merge conflicts, the planner follows a clean, decoupled single-level architecture (\texttt{core/}, \texttt{ui/}, \texttt{tests/}, \texttt{experiments/}). Shared radiobiology defaults, tie-breaking tolerances ($\varepsilon = 10^{-9}$), the canonical 3-day benchmark, and the unified color palette reside in \texttt{core/constants.py}. All modules exchange plain Python dictionaries governed by \texttt{core/contract.py}, keeping algorithmic logic completely independent from the graphical interface. During startup, \texttt{ui/gui\_app.py} explicitly enforces \texttt{QT\_API=pyside6} prior to importing Matplotlib's Qt backend to avoid binding conflicts, and gracefully integrates live solver modules (\texttt{dp\_solver.py}, \texttt{backtracking.py}, \texttt{greedy\_baselines.py}, \texttt{dp\_heatmap.py}, and \texttt{clinical\_presets.py}) as they become available, falling back to verified mock benchmark data when a solver module is not yet implemented.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.84\textwidth]{gui_screenshot.png}
+  \caption{Interactive PySide6 radiotherapy planner (\texttt{ui/gui\_app.py}) on the 3-day benchmark showing the sidebar controls, live KPI comparison cards ($33.0$ vs.\ $30.0$, $+10.0\%$), daily Gy dose bars, and acute/post-recovery OAR toxicity trajectories against the dashed red $M_{\max}=5$ safety ceiling.}
+  \label{fig:gui_demo}
+\end{figure*}
 
-Robust input validation and error handling are enforced directly before any computation occurs. When the user triggers optimization, \texttt{\_parse\_params\_from\_ui()} converts comma-separated dose, toxicity, and kill fields into typed lists and passes the resulting dictionary to the shared \texttt{validate\_params(params)} guard. Any violation—including $T < 1$, $M_{\max} < 0$, $R < 0$, $s_0 \notin [0, M_{\max}]$, missing rest-day option ($d_0 = 0.0, \text{Tox}[0] = 0, \text{Kill}[0] = 0.0$), mismatched list lengths, negative values, non-integer toxicity entries, or malformed numeric text—raises a descriptive \texttt{ValueError}. The GUI catches this exception cleanly and presents a modal \texttt{QMessageBox.critical} dialog detailing the exact constraint failure, leaving the previously valid schedule and visualizations intact rather than crashing. Spin-box bounds are deliberately permissive (e.g., allowing $T = 0$ or $s_0 > M_{\max}$) so clinical edge cases and error dialogs can be demonstrated live.
+\subsection{Decoupled Architecture and Error Handling}
+The codebase uses a clean single-level package layout (\texttt{core/}, \texttt{ui/}, \texttt{tests/}, \texttt{experiments/}) coordinated by \texttt{main.py} (\texttt{python main.py} launches the GUI by default; \texttt{main.py demo} prints the 3-day CLI benchmark; \texttt{main.py sweep} runs parameter sweeps). Shared radiobiology defaults, tie-breaking tolerance ($\varepsilon = 10^{-9}$), the 3-day benchmark, and the unified UI color palette reside in \texttt{core/constants.py}. Every module exchanges plain Python dictionaries defined in \texttt{core/contract.py}, keeping algorithmic logic completely decoupled from Qt widgets. At startup, \texttt{ui/gui\_app.py} sets \texttt{QT\_API=pyside6} prior to loading Matplotlib's Qt backend and invokes the live DP, backtracking, greedy, schedule-chart, and heatmap functions directly from \texttt{core/} and \texttt{ui/}.
+
+Strict input validation precedes every optimization run. When the user clicks \textit{Run Optimization} or changes a preset, \texttt{\_parse\_params()} parses the comma-separated dose, toxicity, and kill fields into typed lists and invokes \texttt{validate\_params(params)}. Any invalid input---including $T < 1$, $M_{\max} < 0$, $R < 0$, $s_0 \notin [0, M_{\max}]$, missing rest option ($d_0 = 0.0, \text{Tox}[0] = 0, \text{Kill}[0] = 0.0$), mismatched list lengths, negative entries, non-integer toxicities, or malformed numeric text---raises a descriptive \texttt{ValueError}. The GUI catches this exception cleanly and displays a modal \texttt{QMessageBox.critical} alert explaining the exact constraint violation while keeping the previous valid schedule intact. Spin-box ranges ($T \in [-5, 100]$, $M_{\max}, s_0 \in [-5, 200]$, $R \in [-5, 100]$) are deliberately permissive so invalid-input validation can be demonstrated live.
 
 \subsection{Interactive PySide6 Dashboard Visualization}
-The desktop application (\texttt{ui/gui\_app.py}) implements a PySide6 \texttt{QMainWindow} clinical treatment-planning dashboard designed for clarity and live interactive demonstrations. It features a gradient header bar displaying the active solver status badge (\textit{Live DP Solver} vs.\ \textit{Verified Mock Data}) and a one-click Light/Dark theme toggle. The left control sidebar provides a clinical preset selector (\texttt{QComboBox}), interactive parameter inputs ($T$, $M_{\max}$, $R$, $s_0$, doses, toxicity, and tumor kill), a Greedy comparison toggle, and \textit{Run Optimization} / \textit{Reset to 3-Day Benchmark} actions.
+The desktop application (\texttt{ui/gui\_app.py}) implements a PySide6 \texttt{QMainWindow} styled with a flat Qt Fusion light palette (\texttt{\_apply\_clean\_palette}) and targeted QSS cards. The top header displays the active solver status (\textit{Solver: Live DP}). The left sidebar houses a clinical preset selector (\texttt{QComboBox} populated from \texttt{tests/clinical\_presets.py}), numeric parameter inputs, a \textit{Compare with Greedy} toggle, and \textit{Run Optimization} / \textit{Reset to Benchmark} buttons.
 
-The main workspace displays four elevated KPI summary cards reporting \textit{DP Optimal Kill}, \textit{Greedy Baseline Kill}, \textit{DP Advantage} (absolute and percentage gain), and \textit{Peak OAR Toxicity} with an inline safety indicator ($\le M_{\max}$). Below the KPI strip, a three-tab \texttt{QTabWidget} embeds:
+Across the main workspace, four KPI \texttt{StatCard} widgets report \textit{DP Optimal Kill}, \textit{Greedy Kill}, \textit{DP Advantage} (absolute and percentage gain), and \textit{Peak Toxicity} ($\le M_{\max}$). Below the cards, a three-tab \texttt{QTabWidget} uses lazy rendering (\texttt{\_render\_active\_tab}) so only the active tab redraws per click:
 \begin{enumerate}
-  \item \textbf{Clinical Schedule:} A \texttt{FigureCanvasQTAgg} tab with a Matplotlib navigation toolbar rendering \texttt{plot\_clinical\_schedule()} from \texttt{ui/schedule\_chart.py}. Its upper subplot compares daily fractionated doses (Gy) for DP versus Greedy side by side, while its lower subplot tracks acute peak toxicity and overnight post-recovery toxicity against the dashed red $M_{\max}$ ceiling and shaded danger zone.
-  \item \textbf{DP Table Heatmap:} A \texttt{FigureCanvasQTAgg} tab wired directly to \texttt{plot\_dp\_heatmap()} (\texttt{ui/dp\_heatmap.py}), providing an automatic numeric matrix preview until the annotated path-arrow heatmap module is supplied.
-  \item \textbf{Execution Trace:} A formatted, color-coded HTML log presenting session-by-session backtracking steps ($s_t \to k_t \to \text{peak} \to s_{t+1}$) for both DP and Greedy alongside a quantitative comparison summary.
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Clinical Schedule:} Embeds \texttt{ui/schedule\_chart.py} (\texttt{plot\_clinical\_schedule}) via \texttt{FigureCanvasQTAgg} with a navigation toolbar, pairing daily Gy dose bars (DP vs.\ Greedy) with acute peak and post-recovery OAR toxicity curves beneath the dashed red $M_{\max}$ ceiling and shaded danger zone (Fig.~\ref{fig:gui_demo}).
+  \item \textbf{DP Heatmap:} Embeds \texttt{ui/dp\_heatmap.py} (\texttt{plot\_dp\_heatmap}), plotting the $(T+1)\times(M_{\max}+1)$ table with adaptive dense-grid annotations, an above-axes Start/End legend, and red backtracking path arrows (Fig.~\ref{fig:dp_heatmap}).
+  \item \textbf{Execution Trace:} Displays a read-only monospaced \texttt{QTextEdit} log listing all session-by-session transitions ($s_t \to k_t \to \text{peak} \to s_{t+1}$) for both DP and Greedy.
 \end{enumerate}
-On the canonical 3-day benchmark (Fig.~\ref{fig:gui_demo}), the dashboard visually confirms that DP achieves $33.0$ total kill ($[1.0, 1.0, 1.0]\text{ Gy}$) with peak toxicity $5/5$, outperforming Greedy ($30.0$ kill, $[2.0, 0.0, 1.0]\text{ Gy}$) by $+3.0$ ($+10.0\%$) while remaining strictly safe.
-
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=\linewidth]{../figures_out/gui_screenshot.png}
-  \caption{Interactive PySide6 radiotherapy planner (\texttt{ui/gui\_app.py}) displaying KPI comparison cards, daily Gy dose bars, acute/post-recovery OAR toxicity below the red $M_{\max}$ ceiling, and live Light/Dark theme controls on the 3-day benchmark.}
-  \label{fig:gui_demo}
-\end{figure}
 
 % ============================================================================
 % SECTION V -- MEMBER 5
 % ============================================================================
 \section{Experimental Verification: Clinical and Edge Cases}
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.84\textwidth]{gui_spinal_cord.png}
+  \caption{15-day Spinal Cord OAR LQ protocol ($T{=}15, M_{\max}{=}15, R{=}3, s_0{=}0$) in the PySide6 dashboard. Max-Kill Greedy delivers an immediate $4.0\text{ Gy}$ spike on Day~1 that pins acute toxicity near $13\text{--}15/15$ for the entire course ($27.5$ kill), whereas DP maintains $3\text{--}5/15$ toxicity across Days~1--9 before ramping to $15/15$ on Day~15 for a higher cumulative kill ($28.2$, $+2.55\%$).}
+  \label{fig:spinal_cord}
+\end{figure*}
+
 \subsection{Clinical Presets and Correctness Results}
-\membertodo{Member 5 --- Sec.~V-A}{Fill Table~\ref{tab:clinical_results} with at least 3--4 clinical/benchmark test cases from \texttt{tests/clinical\_presets.py} (3-Day Slide Benchmark, 15-Session Spinal Cord OAR, Pediatric Low-Ceiling, and Zero-Recovery $R=0$) comparing DP total kill, Max-Kill Greedy, Max-Efficiency Greedy, and peak OAR toxicity.}
+To validate clinical relevance across distinct organ sensitivities and horizons, \texttt{tests/clinical\_presets.py} defines four validated plain-dict scenarios: (1) the canonical 3-day slide benchmark; (2) a 3-week (15-session) \textit{Spinal Cord OAR} protocol using the standard LQ table ($\mathcal{D}=\{0,1,2,3,4\}\text{ Gy}$, $\text{Tox}=[0,2,5,9,14]$, $\text{Kill}=[0.0,1.1,2.4,3.9,5.6]$) with $M_{\max}=15$ and moderate repair $R=3$; (3) a 10-session \textit{Pediatric Tight Ceiling} protocol with finer doses ($\mathcal{D}=\{0,0.5,1.0,1.5,2.0\}\text{ Gy}$), heightened OAR sensitivity ($(\alpha/\beta)_{\text{OAR}}=2.0\text{ Gy}$, $\gamma=2.0 \Rightarrow \text{Tox}=[0,1,3,5,8]$, $\text{Kill}=[0.0,0.525,1.1,1.725,2.4]$), $M_{\max}=8$, and $R=2$; and (4) a 5-session \textit{Zero-Recovery} protocol ($R=0$, $M_{\max}=11$) acting as a strictly cumulative toxicity budget.
 
 \begin{table}[!htbp]
   \centering
-  \caption{Clinical Test Case Comparison: Bottom-Up DP vs.\ Greedy Baselines.}
+  \caption{Live Verification Across All 4 Clinical Presets (\texttt{tests/clinical\_presets.py}): Bottom-Up DP vs.\ Both Greedy Baselines.}
   \label{tab:clinical_results}
-  \begin{tabularx}{\linewidth}{Xccc}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lccccc}
     \toprule
-    Clinical Scenario & DP Kill & Greedy Kill & Gain (\%) \\
+    Clinical Scenario ($T, M_{\max}, R$) & DP Kill & Peak & Max-Kill (Gain) & Max-Eff.\ (Gain) \\
     \midrule
-    1. 3-Day Benchmark & 33.0 & 30.0 & +10.0\% \\
-    2. [Spinal Cord, $T{=}15$] & [--] & [--] & [--] \\
-    3. [Pediatric Tight $M_{\max}$] & [--] & [--] & [--] \\
-    4. [Zero Recovery $R{=}0$] & [--] & [--] & [--] \\
+    1. Slide Benchmark ($3, 5, 2$)       & \textbf{33.00} & 5/5   & 30.00 ($+10.0\%$) & 30.00 ($+10.0\%$) \\
+    2. Spinal Cord OAR ($15, 15, 3$)     & \textbf{28.20} & 15/15 & 27.50 ($+2.5\%$)  & 16.50 ($+70.9\%$) \\
+    3. Pediatric Tight ($10, 8, 2$)      & \textbf{10.05} & 8/8   & 9.43 ($+6.6\%$)   & 5.25 ($+91.4\%$)  \\
+    4. Zero-Recovery ($5, 11, 0$)        & \textbf{5.70}  & 11/11 & 5.00 ($+14.0\%$)  & 5.50 ($+3.6\%$)   \\
     \bottomrule
-  \end{tabularx}
+  \end{tabular}}
 \end{table}
 
-\subsection{Edge Cases and Brute-Force Stress Verification}
-\membertodo{Member 5 --- Sec.~V-B}{Summarize boundary test results ($M_{\max}=0$, $s_0=M_{\max}$, $R=0$, $R \ge \max(\text{Tox})$), invalid-input \texttt{ValueError} assertions, and the 50-case randomized stress test ($T \le 5$) proving 0.0 discrepancy against the exhaustive $O(|\mathcal{D}|^T)$ brute-force oracle.}
+Table~\ref{tab:clinical_results} summarizes live solver outputs across all four presets. Bottom-up DP strictly outperforms \textit{both} Greedy baselines on every scenario while respecting $\text{peak}_t \le M_{\max}$ on every day. Fig.~\ref{fig:spinal_cord} highlights the 15-day Spinal Cord OAR case: Max-Kill Greedy takes an aggressive $4.0\text{ Gy}$ fraction on Day~1 ($\text{peak}=14$), trapping the organ near the ceiling for the rest of treatment ($27.50$ kill), while Max-Efficiency Greedy chooses $1.0\text{ Gy}$ every day ($16.50$ kill, peak $2/15$). DP balances $1.0\text{ Gy}$ and $2.0\text{ Gy}$ fractions to achieve $28.20$ kill ($+2.55\%$ over Max-Kill, $+70.91\%$ over Max-Efficiency). Similarly, on the Pediatric Tight Ceiling preset, DP interleaves $1.5\text{ Gy}$ and $0.5\text{ Gy}$ doses ($10.05$ kill, $+6.63\%$ over Max-Kill and $+91.43\%$ over Max-Efficiency), and on the Zero-Recovery preset DP allocates $[0.0, 1.0, 1.0, 1.0, 2.0]\text{ Gy}$ ($5.70$ kill, $+14.00\%$ over Max-Kill).
+
+\subsection{Edge Cases, Validation, and Brute-Force Stress Verification}
+Our automated suite (\texttt{tests/}\allowbreak\texttt{test\_fractionation.py}) verifies correctness across three layers, with all \textbf{55/55 \texttt{pytest} tests passing} in $0.10\text{ s}$ (zero warnings):
+\begin{itemize}
+  \setlength{\itemsep}{3pt}
+  \item \textbf{Hand-Derived Edge Cases (6 scenarios):} Both DP and our independent oracle are tested on single-session planning ($T{=}1 \to 19.0$), zero toxicity budget ($M_{\max}{=}0 \to$ all rest, kill $0.0$), starting at the ceiling ($s_0{=}M_{\max}{=}4$, $R{=}2$: explicitly verifying Rule~2 by forcing Day~0 rest for $10.0$ kill instead of an unsafe $15.0$), zero recovery ($R{=}0 \to 12.0$), full overnight recovery ($R \ge M_{\max} \to 36.0$, independent daily optima), and ALARA tie-breaking within $\varepsilon = 10^{-9}$ ($k{=}1$ with $10.0$ strictly chosen over $k{=}2$ at $10.0$ and $k{=}3$ at $10.0 + 0.5\varepsilon$).
+  \item \textbf{Input Error Handling (20 cases):} Parametrized \texttt{ValueError} assertions verify that \texttt{validate\_params} rejects $T=0$, negative or non-integer $T, M_{\max}, R, s_0$, $s_0 > M_{\max}$, empty or mismatched lists, non-zero rest option~$0$, negative entries, and non-integer toxicities, alongside entry-point rejection on \texttt{compute\_dp\_tables} and \texttt{solve\_brute\_force}.
+  \item \textbf{Brute-Force Stress Test (50 random cases):} An independent, unmemoized recursive $O(|\mathcal{D}|^T)$ oracle (\texttt{solve\_brute\_force}, guarded at $T \le 6$) is compared against bottom-up DP across 50 deterministic valid random instances (\texttt{seed=42}, $T \in [1, 6]$, $M_{\max} \in [0, 12]$). DP matches brute force on \textbf{50/50 cases} within $\varepsilon = 10^{-9}$, satisfies all safety and transition invariants on every session, and strictly outperforms Max-Kill Greedy on 6/50 and Max-Efficiency Greedy on 6/50 random instances.
+\end{itemize}
 
 % ============================================================================
 % SECTION VI -- MEMBER 6
@@ -326,17 +344,43 @@ On the canonical 3-day benchmark (Fig.~\ref{fig:gui_demo}), the dashboard visual
 \section{Parameter Sensitivity, Discussion, and Limitations}
 
 \subsection{Parameter Sweeps and Empirical Runtime Scaling}
-\membertodo{Member 6 --- Sec.~VI-A}{Present findings from \texttt{experiments/parameter\_sweeps.py}: (1) how varying overnight repair $R \in \{0,\dots,5\}$ and ceiling $M_{\max}$ shifts the DP-over-Greedy advantage, and (2) empirical wall-clock runtime confirming linear scaling in $T$ and $M_{\max}$ matching $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$. Reference Fig.~\ref{fig:sweeps}.}
+Using \texttt{experiments/parameter\_sweeps.py} directly on live \texttt{compute\_dp\_tables}, we evaluate DP against both Greedy heuristics on a 10-session LQ grid ($\mathcal{D}=\{0,1,2,3\}\text{ Gy}$, $\text{Tox}=[0,2,5,9]$, $\text{Kill}=[0.0,1.1,2.4,3.9]$) across recovery rate $R$ and safety ceiling $M_{\max}$, then measure wall-clock runtime versus table size $T \times M_{\max}$.
 
 \begin{figure}[!htbp]
   \centering
-  \figplaceholder{Figure 3 Placeholder: Parameter Sweep \& Runtime Scaling}{Member 6: Replace with exported sweep PNG from \texttt{experiments/parameter\_sweeps.py} comparing DP vs.\ Greedy across $R$ and $M_{\max}$.}
-  \caption{Sensitivity of cumulative tumor kill to overnight tissue recovery rate $R$ and empirical DP runtime scaling.}
-  \label{fig:sweeps}
+  \includegraphics[width=\linewidth]{sweep_recovery.png}
+  \caption{Cumulative tumor kill vs.\ overnight recovery $R \in \{0,\dots,5\}$ ($T{=}10, M_{\max}{=}8$). DP outperforms Max-Kill Greedy at $R{=}0$ ($+25.7\%$) and exceeds Max-Efficiency Greedy by up to $+118.2\%$ at $R{=}5$.}
+  \label{fig:sweep_recovery}
 \end{figure}
 
+\noindent\textbf{Overnight Recovery Sweep ($R \in \{0,\dots,5\}$, $M_{\max}=8$).} As shown in Fig.~\ref{fig:sweep_recovery}, when tissue cannot recover ($R=0$), Max-Kill Greedy commits to $2.0\text{ Gy}$ early and stalls at $3.50$ kill, whereas DP schedules four $1.0\text{ Gy}$ fractions for $4.40$ kill ($+25.7\%$). As $R$ increases from $1$ to $5$, DP rises monotonically from $9.00$ to $24.00$ kill, while Max-Efficiency Greedy locks onto $1.0\text{ Gy}$ and saturates at $11.00$ for all $R \ge 2$---falling $13.00$ units behind DP at $R=5$ ($+118.2\%$ DP advantage).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{sweep_mmax.png}
+  \caption{Cumulative tumor kill vs.\ acute toxicity ceiling $M_{\max} \in \{3,\dots,14\}$ ($T{=}10, R{=}2$). DP exploits every unit of ceiling headroom, surpassing Max-Kill Greedy plateaus by up to $+1.10$ ($+8.0\%$).}
+  \label{fig:sweep_mmax}
+\end{figure}
+
+\noindent\textbf{Toxicity Ceiling Sweep ($M_{\max} \in \{3,\dots,14\}$, $R=2$).} Fig.~\ref{fig:sweep_mmax} reveals a staircase pattern in Max-Kill Greedy: it stalls on flat plateaus ($12.30$ for $M_{\max}=5\text{--}7$, $13.80$ for $9\text{--}11$, and $15.10$ for $12\text{--}14$) because greedy thresholds jump only when a higher immediate dose becomes feasible. DP continuously exploits intermediate headroom, strictly outperforming Max-Kill Greedy at $M_{\max} \in \{6, 7, 10, 11, 13, 14\}$ with peak gains of $+1.10$ at $M_{\max}=11$ ($14.90$ vs.\ $13.80$, $+8.0\%$) and $M_{\max}=14$ ($16.20$ vs.\ $15.10$, $+7.3\%$), while beating Max-Efficiency Greedy ($11.00$) by up to $+47.3\%$.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{runtime_scaling.png}
+  \caption{Empirical DP wall-clock runtime vs.\ state-table area $T \times M_{\max}$ ($|\mathcal{D}|{=}4$), confirming linear $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ scaling from $0.13\text{ ms}$ ($10{\times}10$) to $2.98\text{ ms}$ ($60{\times}40$).}
+  \label{fig:runtime_scaling}
+\end{figure}
+
+\noindent\textbf{Empirical Runtime Scaling.} Across six grid sizes from $10\times 10$ ($T \cdot M_{\max} = 100$) to $60\times 40$ ($T \cdot M_{\max} = 2400$) with $|\mathcal{D}|=4$, measured wall-clock time increases linearly from $0.13\text{ ms}$ to $2.98\text{ ms}$ ($\approx 1.24\,\mu\text{s}$ per $(t, s)$ state, Fig.~\ref{fig:runtime_scaling}), closely matching the theoretical $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ bound and enabling real-time interactive recomputation in the PySide6 GUI.
+
 \subsection{Discussion and Clinical Limitations}
-\membertodo{Member 6 --- Sec.~VI-B}{Discuss key modeling simplifications and future extensions: integer toxicity discretization (pseudo-polynomial state explosion if $M_{\max}$ is very large), constant deterministic repair rate $R$ vs.\ stochastic biological variability, single-OAR vs.\ multi-OAR coupled constraints (which would expand state dimensionality), and tumor repopulation during prolonged treatment horizons.}
+While bottom-up DP guarantees global optimality for the discrete model, four clinical simplifications merit discussion for future extensions:
+\begin{enumerate}
+  \item \textbf{Integer Toxicity Discretization:} Because runtime and memory scale linearly with $M_{\max}$, very fine toxicity quantization increases state count pseudo-polynomially (though sub-3~ms scaling shows ample margin for typical clinical grids).
+  \item \textbf{Deterministic Repair Rate $R$:} Real normal-tissue sublethal repair follows exponential kinetics with inter-patient variability rather than a constant daily decrement; incorporating stochastic repair would motivate Markov Decision Process (MDP) or robust DP extensions.
+  \item \textbf{Single-OAR Constraint:} Clinical plans often protect multiple organs simultaneously (e.g., spinal cord, brainstem, and parotid). Tracking $m$ coupled OAR states expands table size to $O(T \cdot M_{\max}^m)$, requiring state-space pruning or approximate DP.
+  \item \textbf{High-Dose LQ Limits and Repopulation:} The standard LQ formula loses accuracy at very high stereotactic doses per fraction, and prolonged multi-week schedules can exhibit accelerated tumor repopulation~\cite{fowler1989,bortfeld2015}, which can be incorporated into our recurrence via a time-dependent penalty term $\delta(t)$.
+\end{enumerate}
 
 % ============================================================================
 % REFERENCES
