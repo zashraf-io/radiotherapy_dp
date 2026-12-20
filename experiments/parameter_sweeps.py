@@ -21,6 +21,7 @@ def _solve_dp_kill(params):
 
 
 def _base_lq_params(T=10, M_max=8, R=2, s0=0):
+    """Build a standard LQ params dict for parameter sensitivity sweeps."""
     doses = [0.0, 1.0, 2.0, 3.0]
     tox, kill = build_lq_dose_tables(doses)
     return {

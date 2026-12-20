@@ -15,6 +15,7 @@ from core.greedy_baselines import solve_greedy_efficiency, solve_greedy_max_kill
 
 
 def run_demo():
+    """Run and print the live 3-day DP vs. Greedy CLI benchmark."""
     params = get_benchmark_params()
     dp_table, choice_table = compute_dp_tables(params)
     dp_res = reconstruct_schedule(params, dp_table, choice_table)

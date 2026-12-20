@@ -224,8 +224,6 @@ def plot_dp_heatmap(params, result):
 
 
 if __name__ == "__main__":
-    import matplotlib.pyplot as plt
-
     from core.backtracking import reconstruct_schedule
     from core.contract import get_benchmark_params
     from core.dp_solver import compute_dp_tables
@@ -234,4 +232,7 @@ if __name__ == "__main__":
     dp_table, choice_table = compute_dp_tables(benchmark)
     solution = reconstruct_schedule(benchmark, dp_table, choice_table)
     figure = plot_dp_heatmap(benchmark, solution)
-    plt.show()
+    out_path = Path("figures_out") / "dp_heatmap_demo.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(out_path, dpi=150)
+    print(f"Saved DP heatmap demo to {out_path}")

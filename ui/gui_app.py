@@ -42,16 +42,14 @@ from ui.schedule_chart import plot_clinical_schedule
 
 
 def _load_presets():
-    """Load presets from tests.clinical_presets, or fall back to benchmark."""
+    """Load curated clinical presets, falling back to benchmark if unavailable."""
     try:
         from tests.clinical_presets import get_clinical_presets
+    except ImportError:
+        return [get_benchmark_params()]
 
-        data = get_clinical_presets()
-        if isinstance(data, dict) and data:
-            return list(data.values())
-    except Exception:
-        pass
-    return [get_benchmark_params()]
+    data = get_clinical_presets()
+    return list(data.values()) if isinstance(data, dict) and data else [get_benchmark_params()]
 
 
 def _run_dp_solver(params):

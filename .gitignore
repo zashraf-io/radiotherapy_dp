@@ -6,8 +6,9 @@ __pycache__/
 venv/
 env/
 
-# Generated figures & OS files
-figures_out/
+# Generated figures & OS files (keep README GUI preview tracked)
+figures_out/*
+!figures_out/gui_screenshot.png
 .DS_Store
 Thumbs.db
 
@@ -25,7 +26,7 @@ Thumbs.db
 *.out
 *.run.xml
 *.snm
-*.synctex.gz
+*.synctex*
 *.toc
 *.vrb
 *.xdv
