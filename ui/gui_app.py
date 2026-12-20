@@ -1,33 +1,32 @@
-"""Interactive PySide6 desktop GUI for Radiotherapy Fractionation DP planning.
+"""Clean, fast PySide6 desktop GUI for the Radiotherapy DP Planner.
 
-Role 4: Build a PySide6 QMainWindow embedding Matplotlib FigureCanvasQTAgg plots
-for plot_clinical_schedule and plot_dp_heatmap, with QMessageBox.critical on ValueError.
+Role 4: QMainWindow with embedded Matplotlib tabs and ValueError popups.
 """
 
 import os
 import sys
+import time
 
 os.environ.setdefault("QT_API", "pyside6")
 
+import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
     QFormLayout,
     QFrame,
-    QGraphicsDropShadowEffect,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QScrollArea,
     QSizePolicy,
     QSpinBox,
     QTabWidget,
@@ -36,22 +35,20 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.constants import APP_TITLE, COURSE_CODE, PALETTE
+from core.constants import APP_TITLE, COURSE_CODE, EPS, PALETTE
 from core.contract import (
+    compute_next_toxicity,
     get_benchmark_params,
     get_mock_dp_result,
     get_mock_greedy_result,
+    is_dose_feasible,
     validate_params,
 )
 from ui.schedule_chart import plot_clinical_schedule
 
 
-# ---------------------------------------------------------------------------
-# Optional live-module loaders with clean Day-1 mock fallbacks
-# ---------------------------------------------------------------------------
-
 def _is_benchmark_params(params):
-    """Return True if params matches the canonical 3-day benchmark."""
+    """Return True if params match the 3-day benchmark."""
     b = get_benchmark_params()
     return (
         params["T"] == b["T"]
@@ -65,491 +62,401 @@ def _is_benchmark_params(params):
 
 
 def _load_presets():
-    """Load presets from tests.clinical_presets if implemented, else use built-in benchmark."""
-    presets = []
+    """Load presets from tests.clinical_presets, or fall back to benchmark."""
     try:
         from tests.clinical_presets import get_clinical_presets
 
-        loaded = get_clinical_presets()
-        if isinstance(loaded, dict):
-            presets = list(loaded.values())
-        elif isinstance(loaded, list):
-            presets = loaded
+        data = get_clinical_presets()
+        if isinstance(data, dict) and data:
+            return list(data.values())
     except Exception:
-        presets = []
+        pass
+    return [get_benchmark_params()]
 
-    if not presets:
-        presets = [get_benchmark_params()]
-    return presets
+
+def _fallback_dp_solve(params):
+    """Small local DP fallback so all presets work while core/dp_solver.py is TODO."""
+    T = params["T"]
+    M_max = params["M_max"]
+    R = params["R"]
+    s0 = params["s0"]
+    doses = params["doses"]
+    tox = params["tox"]
+    kill = params["kill"]
+
+    dp_table = [[0.0] * (M_max + 1) for _ in range(T + 1)]
+    choice_table = [[0] * (M_max + 1) for _ in range(T)]
+
+    for t in range(T - 1, -1, -1):
+        for s in range(M_max + 1):
+            best_kill = -1.0
+            best_k = 0
+            for k in range(len(doses)):
+                if not is_dose_feasible(s, tox[k], M_max):
+                    continue
+                nxt = compute_next_toxicity(s, tox[k], R)
+                cand = kill[k] + dp_table[t + 1][nxt]
+                if cand > best_kill + EPS:
+                    best_kill = cand
+                    best_k = k
+            dp_table[t][s] = best_kill
+            choice_table[t][s] = best_k
+
+    # Reconstruct path forward from s0
+    s = s0
+    dose_indices, schedule_gy = [], []
+    pre_tox, peak_tox, post_tox, trace_steps = [], [], [], []
+    for t in range(T):
+        k = choice_table[t][s]
+        pk = s + tox[k]
+        nxt = compute_next_toxicity(s, tox[k], R)
+        dose_indices.append(k)
+        schedule_gy.append(doses[k])
+        pre_tox.append(s)
+        peak_tox.append(pk)
+        post_tox.append(nxt)
+        trace_steps.append(
+            f"Day {t + 1} (t={t}): s={s} -> {doses[k]:.1f} Gy (idx={k}, +{tox[k]} tox, +{kill[k]:.1f} kill) -> peak={pk} -> next={nxt}"
+        )
+        s = nxt
+
+    return {
+        "method_name": "Dynamic Programming (Preview)",
+        "max_kill": dp_table[0][s0],
+        "dose_indices": dose_indices,
+        "schedule_gy": schedule_gy,
+        "pre_tox": pre_tox,
+        "peak_tox": peak_tox,
+        "post_tox": post_tox,
+        "trace_steps": trace_steps,
+        "dp_table": dp_table,
+        "choice_table": choice_table,
+    }
 
 
 def _run_dp_solver(params):
-    """Run live Role 2 + Role 3 DP pipeline; fall back to verified mock on benchmark."""
+    """Run live DP solver if ready; otherwise use mock/preview fallback."""
     try:
         from core.backtracking import reconstruct_schedule
         from core.dp_solver import compute_dp_tables
 
         dp_table, choice_table = compute_dp_tables(params)
-        result = reconstruct_schedule(params, dp_table, choice_table)
-        return result, "Live DP Solver"
+        return reconstruct_schedule(params, dp_table, choice_table), "Live DP"
     except (NotImplementedError, ImportError):
         if _is_benchmark_params(params):
-            return get_mock_dp_result(), "Verified Mock Data (3-Day Benchmark)"
-        raise ValueError(
-            "The live DP solver (core/dp_solver.py & core/backtracking.py) is not yet implemented.\n"
-            "On Day 1, please test using the 3-Day Slide Benchmark preset (verified mock data)."
-        )
+            return get_mock_dp_result(), "Mock DP (benchmark)"
+        return _fallback_dp_solve(params), "Preview DP (fallback)"
 
 
 def _run_greedy_solver(params):
-    """Run live Role 1 Greedy Max-Kill solver; fall back to mock on benchmark."""
+    """Run live Greedy Max-Kill solver; fall back to mock on benchmark."""
     try:
         from core.greedy_baselines import solve_greedy_max_kill
 
-        return solve_greedy_max_kill(params), "Live Greedy"
+        return solve_greedy_max_kill(params)
     except (NotImplementedError, ImportError):
         if _is_benchmark_params(params):
-            return get_mock_greedy_result(), "Mock Greedy"
-        return None, "Greedy Unavailable"
+            return get_mock_greedy_result()
+        return None
 
 
 def _build_heatmap_figure(params, dp_result):
-    """Build Role 3 DP heatmap Figure, or a clean fallback preview if not implemented yet."""
+    """Build Role 3 DP heatmap, or a fast simple preview if unavailable."""
     try:
         from ui.dp_heatmap import plot_dp_heatmap
 
-        fig = plot_dp_heatmap(params, dp_result)
+        # Role 3's heatmap expects 'schedule' and 'total_kill' keys as well
+        safe_res = dict(dp_result)
+        safe_res.setdefault("schedule", dp_result.get("schedule_gy", []))
+        safe_res.setdefault("total_kill", dp_result.get("max_kill", 0.0))
+        fig = plot_dp_heatmap(params, safe_res)
+
+        # Move legend outside the heatmap grid so it never hides table cells
+        if fig.axes:
+            ax = fig.axes[0]
+            leg = ax.get_legend()
+            if leg is not None:
+                handles, labels = ax.get_legend_handles_labels()
+                leg.remove()
+                ax.legend(
+                    handles,
+                    labels,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 1.01),
+                    ncol=2,
+                    fontsize=8.5,
+                    frameon=True,
+                    facecolor="white",
+                    edgecolor="#DDE3EA",
+                )
+                ax.set_title(
+                    ax.get_title(),
+                    pad=30,
+                    fontsize=10.5,
+                    color=PALETTE["navy"],
+                    fontweight="bold",
+                )
         return fig, True
     except (NotImplementedError, ImportError):
         dp_table = dp_result.get("dp_table", [])
-        choice_table = dp_result.get("choice_table", [])
-        fig = Figure(figsize=(8.6, 5.8), dpi=100, facecolor="white")
+        fig = Figure(figsize=(7.6, 4.8), dpi=100, facecolor="white")
         ax = fig.add_subplot(111)
-        ax.set_facecolor(PALETTE["bg_light"])
-
         if dp_table:
-            import numpy as np
-
             arr = np.array(dp_table, dtype=float)
-            im = ax.imshow(arr, aspect="auto", cmap="Blues", origin="upper")
-            fig.colorbar(im, ax=ax, label="Optimal Remaining Tumor Kill")
-
-            n_rows, n_cols = arr.shape
-            for r in range(n_rows):
-                for c in range(n_cols):
-                    val = arr[r, c]
-                    txt = f"{val:.1f}"
-                    if r < len(choice_table) and c < len(choice_table[r]):
-                        txt += f"\n(k={choice_table[r][c]})"
-                    color = "white" if val > arr.max() * 0.6 else PALETTE["text_dark"]
-                    ax.text(c, r, txt, ha="center", va="center", fontsize=8.5, color=color, fontweight="bold")
-
-            ax.set_xticks(range(n_cols))
-            ax.set_xticklabels([f"s={s}" for s in range(n_cols)])
-            ax.set_yticks(range(n_rows))
-            ax.set_yticklabels([f"t={t}" if t < params["T"] else f"t={t} (base)" for t in range(n_rows)])
-            ax.set_xlabel("Starting OAR Toxicity (s)", fontsize=9.5, fontweight="bold", color=PALETTE["text_dark"])
-            ax.set_ylabel("Session Index (t)", fontsize=9.5, fontweight="bold", color=PALETTE["text_dark"])
-            ax.set_title(
-                "DP Table Preview — Role 3 (ui/dp_heatmap.py) Pending Path-Arrow Heatmap",
-                fontsize=11,
-                fontweight="bold",
-                color=PALETTE["navy"],
-                pad=10,
-            )
-            fig.subplots_adjust(left=0.14, right=0.93, top=0.88, bottom=0.13)
+            im = ax.imshow(arr, aspect="auto", cmap="Blues", origin="lower")
+            fig.colorbar(im, ax=ax, label="Remaining Kill")
+            ax.set_xlabel("Starting OAR Toxicity (s)")
+            ax.set_ylabel("Session (t)")
+            ax.set_title("DP Table Preview")
+            fig.tight_layout()
         else:
             ax.axis("off")
-            ax.text(
-                0.5,
-                0.5,
-                "DP Table Heatmap (ui/dp_heatmap.py — Member 3)\nNo DP table data available.",
-                ha="center",
-                va="center",
-                fontsize=12,
-                color=PALETTE["muted_gray"],
-            )
+            ax.text(0.5, 0.5, "No DP table data.", ha="center", va="center")
         return fig, False
 
 
-def _add_soft_shadow(widget, blur=16, offset_y=3, alpha=22):
-    """Attach a subtle elevation drop shadow for modern card depth."""
-    shadow = QGraphicsDropShadowEffect(widget)
-    shadow.setBlurRadius(blur)
-    shadow.setOffset(0, offset_y)
-    shadow.setColor(QColor(15, 23, 42, alpha))
-    widget.setGraphicsEffect(shadow)
+def _apply_clean_palette(app):
+    """Use Qt Fusion style with a calm, flat light palette."""
+    app.setStyle("Fusion")
+    pal = QPalette()
+    pal.setColor(QPalette.Window, QColor("#F4F6F9"))
+    pal.setColor(QPalette.WindowText, QColor("#1E293B"))
+    pal.setColor(QPalette.Base, QColor("#FFFFFF"))
+    pal.setColor(QPalette.AlternateBase, QColor("#F8FAFC"))
+    pal.setColor(QPalette.Text, QColor("#1E293B"))
+    pal.setColor(QPalette.Button, QColor("#FFFFFF"))
+    pal.setColor(QPalette.ButtonText, QColor("#1E293B"))
+    pal.setColor(QPalette.Highlight, QColor(PALETTE["navy"]))
+    pal.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
+    app.setPalette(pal)
 
 
-# ---------------------------------------------------------------------------
-# Styled Dashboard Widgets
-# ---------------------------------------------------------------------------
+class StatCard(QFrame):
+    """Minimal flat metric card with transparent labels."""
 
-class KpiCard(QFrame):
-    """Elevated modern metric card with left accent bar and subtitle pill."""
-
-    def __init__(self, title, icon_text, accent_color, parent=None):
-        super().__init__(parent)
-        self.accent_color = accent_color
-        self.setObjectName("KpiCard")
-        self.apply_theme(dark=False)
-        _add_soft_shadow(self, blur=18, offset_y=4, alpha=20)
-
+    def __init__(self, title):
+        super().__init__()
+        self.setObjectName("StatCard")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(4)
+        layout.setContentsMargins(14, 10, 14, 10)
+        layout.setSpacing(2)
 
-        top_row = QHBoxLayout()
-        top_row.setSpacing(6)
-        self.icon_badge = QLabel(icon_text)
-        self.icon_badge.setFixedSize(22, 22)
-        self.icon_badge.setAlignment(Qt.AlignCenter)
-        self.icon_badge.setStyleSheet(
-            f"""
-            background-color: {accent_color};
-            color: #FFFFFF;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: bold;
-            border: none;
-            """
-        )
+        self.lbl_title = QLabel(title)
+        self.lbl_title.setStyleSheet("color: #64748B; font-size: 11px; background: transparent;")
 
-        self.title_label = QLabel(title.upper())
-        self.title_label.setStyleSheet(
-            f"color: {PALETTE['muted_gray']}; font-size: 9px; font-weight: bold; letter-spacing: 0.4px; border: none; background: transparent;"
-        )
-        top_row.addWidget(self.icon_badge)
-        top_row.addWidget(self.title_label)
-        top_row.addStretch()
+        self.lbl_value = QLabel("-")
+        self.lbl_value.setStyleSheet("color: #0F172A; font-size: 20px; font-weight: 600; background: transparent;")
 
-        self.value_label = QLabel("—")
-        self.value_label.setStyleSheet(
-            f"color: {PALETTE['text_dark']}; font-size: 22px; font-weight: bold; border: none; background: transparent;"
-        )
+        self.lbl_sub = QLabel("")
+        self.lbl_sub.setStyleSheet("color: #475569; font-size: 10px; background: transparent;")
 
-        self.sub_label = QLabel("")
-        self.sub_label.setStyleSheet(
-            f"""
-            color: {accent_color};
-            font-size: 10px;
-            font-weight: bold;
-            border: none;
-            background: transparent;
-            """
-        )
+        layout.addWidget(self.lbl_title)
+        layout.addWidget(self.lbl_value)
+        layout.addWidget(self.lbl_sub)
 
-        layout.addLayout(top_row)
-        layout.addWidget(self.value_label)
-        layout.addWidget(self.sub_label)
-
-    def apply_theme(self, dark=False):
-        card_bg = "#1E293B" if dark else "#FFFFFF"
-        border_col = "#334155" if dark else "#E2E8F0"
-        val_col = "#F8FAFC" if dark else PALETTE["text_dark"]
-        title_col = "#94A3B8" if dark else PALETTE["muted_gray"]
-        self.setStyleSheet(
-            f"""
-            QFrame#KpiCard {{
-                background-color: {card_bg};
-                border: 1px solid {border_col};
-                border-left: 4px solid {self.accent_color};
-                border-radius: 10px;
-            }}
-            """
-        )
-        if hasattr(self, "value_label"):
-            sub_col = "#7DD3FC" if (dark and self.accent_color == PALETTE["navy"]) else self.accent_color
-            self.value_label.setStyleSheet(
-                f"color: {val_col}; font-size: 22px; font-weight: bold; border: none; background: transparent;"
-            )
-            self.title_label.setStyleSheet(
-                f"color: {title_col}; font-size: 9px; font-weight: bold; letter-spacing: 0.4px; border: none; background: transparent;"
-            )
-            self.sub_label.setStyleSheet(
-                f"color: {sub_col}; font-size: 10px; font-weight: bold; border: none; background: transparent;"
-            )
-
-    def set_metric(self, value_text, subtitle=""):
-        self.value_label.setText(value_text)
-        self.sub_label.setText(subtitle)
+    def set_data(self, value_text, sub_text=""):
+        self.lbl_value.setText(value_text)
+        self.lbl_sub.setText(sub_text)
 
 
 class PlotTab(QWidget):
-    """Container widget embedding a Matplotlib FigureCanvasQTAgg + compact toolbar."""
+    """Fast Matplotlib container that reuses its canvas and closes old figures."""
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self):
+        super().__init__()
         self.vbox = QVBoxLayout(self)
-        self.vbox.setContentsMargins(8, 6, 8, 8)
-        self.vbox.setSpacing(4)
+        self.vbox.setContentsMargins(6, 6, 6, 6)
+        self.vbox.setSpacing(2)
         self.canvas = None
         self.toolbar = None
+        self.current_fig = None
 
-    def set_figure(self, figure):
-        if self.toolbar is not None:
-            self.vbox.removeWidget(self.toolbar)
-            self.toolbar.deleteLater()
-            self.toolbar = None
-        if self.canvas is not None:
-            self.vbox.removeWidget(self.canvas)
-            self.canvas.deleteLater()
-            self.canvas = None
+    def show_figure(self, fig, refit=False):
+        if self.current_fig is not None:
+            plt.close(self.current_fig)
+        self.current_fig = fig
 
-        self.canvas = FigureCanvasQTAgg(figure)
-        self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.toolbar = NavigationToolbar2QT(self.canvas, self)
-        self.toolbar.setIconSize(self.toolbar.iconSize() * 0.85)
-        self.toolbar.setStyleSheet(
-            "QToolBar { background-color: #1E293B; border: 1px solid #334155; border-radius: 6px; padding: 3px; spacing: 3px; }"
-        )
-        self.vbox.addWidget(self.toolbar)
-        self.vbox.addWidget(self.canvas)
+        if self.canvas is None:
+            self.canvas = FigureCanvasQTAgg(fig)
+            self.canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            self.canvas.setMinimumSize(320, 260)
+            self.toolbar = NavigationToolbar2QT(self.canvas, self)
+            self.vbox.addWidget(self.toolbar)
+            self.vbox.addWidget(self.canvas)
+        else:
+            # Keep the canvas pixel size & DPI locked across Run/Reset on HiDPI screens
+            dpr = self.canvas.device_pixel_ratio
+            if hasattr(fig, "_original_dpi"):
+                fig._set_dpi(fig._original_dpi * dpr, forward=False)
+            w_px = self.canvas.width() * dpr
+            h_px = self.canvas.height() * dpr
+            if w_px > 100 and h_px > 100:
+                fig.set_size_inches(w_px / fig.dpi, h_px / fig.dpi, forward=False)
+            self.canvas.figure = fig
+            fig.set_canvas(self.canvas)
+            self.toolbar.update()
+
+        if refit:
+            fig.subplots_adjust(left=0.08, right=0.95, top=0.79, bottom=0.14)
+
         self.canvas.draw()
 
 
 class RadiotherapyGUI(QMainWindow):
-    """Main desktop dashboard for Radiotherapy Fractionation DP optimization."""
+    """Main desktop dashboard for Radiotherapy Fractionation DP."""
 
     def __init__(self):
         super().__init__()
-        self.dark_mode = False
         self.setWindowTitle(f"{APP_TITLE} — {COURSE_CODE}")
-        self.resize(1280, 810)
-        self.setMinimumSize(1020, 660)
+        self.resize(1180, 740)
+        self.setMinimumSize(940, 620)
 
+        self.run_count = 0
         self.presets = _load_presets()
+        self.last_state = None
+        self.dirty_tabs = {0: False, 1: False}
+
         self._build_ui()
-        self._apply_global_style()
-        self._load_preset_into_inputs(self.presets[0])
-        self.run_optimization()
+        self._apply_qss()
+        self._load_preset(self.presets[0])
+        self.run_optimization(action="Ready")
 
-    def _toggle_theme(self):
-        self.dark_mode = not self.dark_mode
-        self._apply_global_style()
-        self.theme_btn.setText("☀ Light" if self.dark_mode else "☾ Dark")
-
-    def _apply_global_style(self):
-        if self.dark_mode:
-            bg = "#0F172A"
-            surface = "#1E293B"
-            border = "#334155"
-            text = "#F1F5F9"
-            muted = "#94A3B8"
-            tab_idle = "#1E293B"
-            tab_hover = "#334155"
-        else:
-            bg = "#F1F5F9"
-            surface = "#FFFFFF"
-            border = "#E2E8F0"
-            text = PALETTE["text_dark"]
-            muted = PALETTE["muted_gray"]
-            tab_idle = "#E2E8F0"
-            tab_hover = "#CBD5E1"
-
+    def _apply_qss(self):
+        # Targeted selectors only (avoids global background bleeding into labels)
         self.setStyleSheet(
             f"""
-            QMainWindow, QWidget {{
-                background-color: {bg};
-                color: {text};
-                font-family: "Segoe UI", Arial, sans-serif;
+            QFrame#HeaderBar {{
+                background-color: #FFFFFF;
+                border-bottom: 1px solid #DDE3EA;
             }}
-            QScrollArea {{
-                background-color: {bg};
-                border: none;
-            }}
-            QGroupBox {{
-                background-color: {surface};
-                border: 1px solid {border};
-                border-radius: 10px;
-                margin-top: 14px;
-                padding: 18px 10px 10px 10px;
-                font-weight: bold;
-                font-size: 11px;
-                color: {'#7DD3FC' if self.dark_mode else PALETTE['navy']};
-            }}
-            QGroupBox::title {{
-                subcontrol-origin: margin;
-                subcontrol-position: top left;
-                left: 12px;
-                padding: 0 6px;
-                background-color: {bg};
-                color: {'#7DD3FC' if self.dark_mode else PALETTE['navy']};
-            }}
-            QLabel, QCheckBox {{
-                background-color: transparent;
-                color: {text};
-                font-size: 11px;
-            }}
-            QSpinBox, QComboBox, QLineEdit {{
-                background-color: {'#0F172A' if self.dark_mode else '#F8FAFC'};
-                border: 1px solid {border};
+            QFrame#SidePanel, QFrame#StatCard {{
+                background-color: #FFFFFF;
+                border: 1px solid #DDE3EA;
                 border-radius: 6px;
-                padding: 5px 8px;
-                font-size: 11px;
-                color: {text};
             }}
-            QSpinBox:focus, QComboBox:focus, QLineEdit:focus {{
-                border: 1.5px solid {PALETTE['sky_blue']};
-                background-color: {surface};
+            QPushButton#PrimaryBtn {{
+                background-color: {PALETTE['navy']};
+                color: #FFFFFF;
+                border: none;
+                border-radius: 5px;
+                padding: 8px 12px;
+                font-weight: 600;
             }}
-            QStatusBar {{
-                background-color: {surface};
-                color: {muted};
-                font-size: 10.5px;
-                border-top: 1px solid {border};
-                padding: 2px 8px;
+            QPushButton#PrimaryBtn:hover {{
+                background-color: #214E82;
+            }}
+            QPushButton#PrimaryBtn:pressed {{
+                background-color: #102B4A;
+            }}
+            QPushButton#SecondaryBtn {{
+                background-color: #FFFFFF;
+                color: #334155;
+                border: 1px solid #CBD5E1;
+                border-radius: 5px;
+                padding: 7px 12px;
+            }}
+            QPushButton#SecondaryBtn:hover {{
+                background-color: #F1F5F9;
             }}
             QTabWidget::pane {{
                 background-color: #FFFFFF;
-                border: 1px solid {border};
-                border-radius: 10px;
+                border: 1px solid #DDE3EA;
+                border-radius: 6px;
             }}
             QTabBar::tab {{
-                background-color: {tab_idle};
-                color: {text};
-                padding: 8px 18px;
+                background-color: #E7ECF2;
+                color: #334155;
+                padding: 7px 16px;
                 margin-right: 4px;
-                margin-bottom: 4px;
-                border-radius: 8px;
-                font-weight: bold;
-                font-size: 11px;
-            }}
-            QTabBar::tab:hover {{
-                background-color: {tab_hover};
+                border-top-left-radius: 5px;
+                border-top-right-radius: 5px;
             }}
             QTabBar::tab:selected {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {PALETTE['navy']}, stop:1 #1D4ED8);
-                color: #FFFFFF;
+                background-color: #FFFFFF;
+                color: {PALETTE['navy']};
+                font-weight: 600;
+                border: 1px solid #DDE3EA;
+                border-bottom: none;
+            }}
+            QStatusBar {{
+                background-color: #FFFFFF;
+                border-top: 1px solid #DDE3EA;
+                color: #475569;
             }}
             """
         )
-
-        if hasattr(self, "kpi_dp"):
-            for card in (self.kpi_dp, self.kpi_greedy, self.kpi_gain, self.kpi_peak):
-                card.apply_theme(dark=self.dark_mode)
-
-        if hasattr(self, "hint_label"):
-            self.hint_label.setStyleSheet(
-                f"color: {muted}; font-size: 10px; font-style: italic; background: transparent;"
-            )
 
     def _build_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(16, 14, 16, 10)
-        root.setSpacing(12)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        # ---- Gradient Hero Header ----
+        # Header bar
         header = QFrame()
-        header.setStyleSheet(
-            f"""
-            QFrame {{
-                background: qlineargradient(
-                    x1:0, y1:0, x2:1, y2:0,
-                    stop:0 #0B2545,
-                    stop:0.55 {PALETTE['navy']},
-                    stop:1 #0F766E
-                );
-                border-radius: 12px;
-            }}
-            """
-        )
-        _add_soft_shadow(header, blur=20, offset_y=4, alpha=35)
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(18, 14, 18, 14)
-        header_layout.setSpacing(12)
+        header.setObjectName("HeaderBar")
+        h_layout = QHBoxLayout(header)
+        h_layout.setContentsMargins(18, 11, 18, 11)
 
-        # Brand Badge
-        brand_icon = QLabel("☢")
-        brand_icon.setFixedSize(40, 40)
-        brand_icon.setAlignment(Qt.AlignCenter)
-        brand_icon.setStyleSheet(
-            """
-            background-color: rgba(255, 255, 255, 0.14);
-            color: #5EEAD4;
-            font-size: 20px;
-            font-weight: bold;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            """
-        )
-
-        title_col = QVBoxLayout()
-        title_col.setSpacing(1)
         title_lbl = QLabel(APP_TITLE)
-        title_lbl.setStyleSheet("color: #FFFFFF; font-size: 17px; font-weight: bold; background: transparent;")
-        sub_lbl = QLabel(f"{COURSE_CODE}   •   Dynamic Programming vs. Greedy Treatment Planner")
-        sub_lbl.setStyleSheet("color: #CBD5E1; font-size: 10.5px; background: transparent;")
-        title_col.addWidget(title_lbl)
-        title_col.addWidget(sub_lbl)
-
-        self.status_badge = QLabel("● Initializing...")
-        self.status_badge.setStyleSheet(
-            f"""
-            background-color: {PALETTE['emerald']};
-            color: #FFFFFF;
-            font-size: 10px;
-            font-weight: bold;
-            padding: 6px 12px;
-            border-radius: 12px;
-            """
+        title_lbl.setStyleSheet(
+            f"font-size: 16px; font-weight: 600; color: {PALETTE['navy']}; background: transparent;"
         )
+        sub_lbl = QLabel(COURSE_CODE)
+        sub_lbl.setStyleSheet("font-size: 11px; color: #64748B; background: transparent;")
 
-        self.theme_btn = QPushButton("☾ Dark")
-        self.theme_btn.setCursor(Qt.PointingHandCursor)
-        self.theme_btn.clicked.connect(self._toggle_theme)
-        self.theme_btn.setStyleSheet(
-            """
-            QPushButton {
-                background-color: rgba(255, 255, 255, 0.14);
-                color: #FFFFFF;
-                border: 1px solid rgba(255, 255, 255, 0.28);
-                border-radius: 10px;
-                padding: 5px 11px;
-                font-size: 10.5px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: rgba(255, 255, 255, 0.26);
-            }
-            """
-        )
+        title_box = QVBoxLayout()
+        title_box.setSpacing(1)
+        title_box.addWidget(title_lbl)
+        title_box.addWidget(sub_lbl)
 
-        header_layout.addWidget(brand_icon)
-        header_layout.addLayout(title_col)
-        header_layout.addStretch()
-        header_layout.addWidget(self.status_badge)
-        header_layout.addWidget(self.theme_btn)
+        self.source_lbl = QLabel("")
+        self.source_lbl.setStyleSheet("font-size: 11px; color: #475569; background: transparent;")
+
+        h_layout.addLayout(title_box)
+        h_layout.addStretch()
+        h_layout.addWidget(self.source_lbl)
         root.addWidget(header)
 
-        # ---- Main Content Split ----
+        # Main workspace
         body = QHBoxLayout()
+        body.setContentsMargins(14, 14, 14, 12)
         body.setSpacing(14)
         root.addLayout(body, stretch=1)
 
-        # Left Panel: Controls
-        left_widget = QWidget()
-        left_widget.setFixedWidth(305)
-        left_layout = QVBoxLayout(left_widget)
-        left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.setSpacing(10)
+        # Left control panel
+        side = QFrame()
+        side.setObjectName("SidePanel")
+        side.setFixedWidth(290)
+        s_layout = QVBoxLayout(side)
+        s_layout.setContentsMargins(14, 14, 14, 14)
+        s_layout.setSpacing(10)
 
-        preset_box = QGroupBox("CLINICAL CASE PRESET")
-        preset_layout = QVBoxLayout(preset_box)
+        sec_preset = QLabel("Clinical Preset")
+        sec_preset.setStyleSheet(f"font-weight: 600; color: {PALETTE['navy']}; background: transparent;")
         self.preset_combo = QComboBox()
         for p in self.presets:
             self.preset_combo.addItem(p["case_name"])
         self.preset_combo.currentIndexChanged.connect(self._on_preset_changed)
-        preset_layout.addWidget(self.preset_combo)
-        left_layout.addWidget(preset_box)
 
-        params_box = QGroupBox("TREATMENT PARAMETERS")
-        form = QFormLayout(params_box)
-        form.setSpacing(9)
+        s_layout.addWidget(sec_preset)
+        s_layout.addWidget(self.preset_combo)
 
-        # Permissive bounds allow live-demo testing of validate_params() ValueError dialog
+        divider = QFrame()
+        divider.setFrameShape(QFrame.HLine)
+        divider.setStyleSheet("color: #E2E8F0;")
+        s_layout.addWidget(divider)
+
+        sec_params = QLabel("Parameters")
+        sec_params.setStyleSheet(f"font-weight: 600; color: {PALETTE['navy']}; background: transparent;")
+        s_layout.addWidget(sec_params)
+
+        form = QFormLayout()
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(10)
+
+        # Wide ranges let users test invalid-input validation popups
         self.spin_t = QSpinBox()
         self.spin_t.setRange(-5, 100)
         self.spin_mmax = QSpinBox()
@@ -559,118 +466,86 @@ class RadiotherapyGUI(QMainWindow):
         self.spin_s0 = QSpinBox()
         self.spin_s0.setRange(-5, 200)
 
-        form.addRow("Sessions (T):", self.spin_t)
-        form.addRow("Safety Limit (M_max):", self.spin_mmax)
-        form.addRow("Recovery / Night (R):", self.spin_r)
-        form.addRow("Starting Toxicity (s0):", self.spin_s0)
-
         self.edit_doses = QLineEdit()
         self.edit_tox = QLineEdit()
         self.edit_kill = QLineEdit()
-        self.edit_doses.setPlaceholderText("e.g. 0.0, 1.0, 2.0")
-        self.edit_tox.setPlaceholderText("e.g. 0, 3, 5")
-        self.edit_kill.setPlaceholderText("e.g. 0.0, 11.0, 19.0")
 
-        form.addRow("Doses (Gy):", self.edit_doses)
-        form.addRow("OAR Tox (int):", self.edit_tox)
-        form.addRow("Tumor Kill:", self.edit_kill)
+        for text, widget in [
+            ("Sessions (T)", self.spin_t),
+            ("Limit (M_max)", self.spin_mmax),
+            ("Recovery (R)", self.spin_r),
+            ("Start tox (s0)", self.spin_s0),
+            ("Doses (Gy)", self.edit_doses),
+            ("OAR Tox", self.edit_tox),
+            ("Tumor Kill", self.edit_kill),
+        ]:
+            lbl = QLabel(text)
+            lbl.setStyleSheet("color: #334155; background: transparent;")
+            form.addRow(lbl, widget)
 
-        self.chk_greedy = QCheckBox("Compare with Greedy Baseline")
+        s_layout.addLayout(form)
+
+        self.chk_greedy = QCheckBox("Compare with Greedy")
         self.chk_greedy.setChecked(True)
-        form.addRow(self.chk_greedy)
-        left_layout.addWidget(params_box)
+        self.chk_greedy.setStyleSheet("color: #334155; background: transparent; padding-top: 2px;")
+        self.chk_greedy.toggled.connect(self._on_greedy_toggled)
+        s_layout.addWidget(self.chk_greedy)
 
-        # Action Buttons
-        btn_run = QPushButton("▶  Run Optimization")
-        btn_run.setCursor(Qt.PointingHandCursor)
-        btn_run.setStyleSheet(
-            f"""
-            QPushButton {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {PALETTE['navy']}, stop:1 #1D4ED8);
-                color: #FFFFFF;
-                font-weight: bold;
-                font-size: 12px;
-                padding: 10px;
-                border-radius: 8px;
-                border: none;
-            }}
-            QPushButton:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1E40AF, stop:1 {PALETTE['sky_blue']});
-            }}
-            """
-        )
-        btn_run.clicked.connect(self.run_optimization)
+        s_layout.addSpacing(4)
 
-        btn_reset = QPushButton("↺  Reset to 3-Day Benchmark")
-        btn_reset.setCursor(Qt.PointingHandCursor)
-        btn_reset.setStyleSheet(
-            f"""
-            QPushButton {{
-                background-color: #FFFFFF;
-                color: {PALETTE['navy']};
-                font-weight: bold;
-                font-size: 11px;
-                padding: 8px;
-                border-radius: 8px;
-                border: 1.5px solid {PALETTE['navy']};
-            }}
-            QPushButton:hover {{
-                background-color: #E2E8F0;
-            }}
-            """
-        )
-        btn_reset.clicked.connect(self._reset_to_benchmark)
+        self.btn_run = QPushButton("Run Optimization")
+        self.btn_run.setObjectName("PrimaryBtn")
+        self.btn_run.setCursor(Qt.PointingHandCursor)
+        self.btn_run.clicked.connect(lambda: self.run_optimization(action="Run"))
 
-        self.hint_label = QLabel("Tip: Set T = 0 or s0 > M_max to trigger\nQMessageBox.critical validation error.")
-        self.hint_label.setAlignment(Qt.AlignCenter)
+        self.btn_reset = QPushButton("Reset to Benchmark")
+        self.btn_reset.setObjectName("SecondaryBtn")
+        self.btn_reset.setCursor(Qt.PointingHandCursor)
+        self.btn_reset.clicked.connect(self._reset_to_benchmark)
 
-        left_layout.addWidget(btn_run)
-        left_layout.addWidget(btn_reset)
-        left_layout.addWidget(self.hint_label)
-        left_layout.addStretch()
+        s_layout.addWidget(self.btn_run)
+        s_layout.addWidget(self.btn_reset)
+        s_layout.addStretch()
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setFixedWidth(315)
-        scroll.setWidget(left_widget)
-        body.addWidget(scroll)
+        hint = QLabel("Tip: Set T = 0 or s0 > M_max to test error validation.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #64748B; font-size: 10.5px; background: transparent;")
+        s_layout.addWidget(hint)
 
-        # Right Panel: KPIs + Tabbed Visualizations & Trace
-        right_layout = QVBoxLayout()
-        right_layout.setSpacing(12)
-        body.addLayout(right_layout, stretch=1)
+        body.addWidget(side)
 
-        kpi_row = QHBoxLayout()
-        kpi_row.setSpacing(12)
-        self.kpi_dp = KpiCard("DP Optimal Kill", "★", PALETTE["navy"])
-        self.kpi_greedy = KpiCard("Greedy Baseline", "≈", PALETTE["amber"])
-        self.kpi_gain = KpiCard("DP Advantage", "▲", PALETTE["emerald"])
-        self.kpi_peak = KpiCard("Peak OAR Tox", "♥", PALETTE["crimson_limit"])
-        kpi_row.addWidget(self.kpi_dp)
-        kpi_row.addWidget(self.kpi_greedy)
-        kpi_row.addWidget(self.kpi_gain)
-        kpi_row.addWidget(self.kpi_peak)
-        right_layout.addLayout(kpi_row)
+        # Right workspace: stat cards + tabs
+        right = QVBoxLayout()
+        right.setSpacing(12)
+        body.addLayout(right, stretch=1)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(10)
+        self.kpi_dp = StatCard("DP Optimal Kill")
+        self.kpi_greedy = StatCard("Greedy Kill")
+        self.kpi_gain = StatCard("DP Advantage")
+        self.kpi_peak = StatCard("Peak Toxicity")
+        for c in (self.kpi_dp, self.kpi_greedy, self.kpi_gain, self.kpi_peak):
+            cards.addWidget(c)
+        right.addLayout(cards)
 
         self.tabs = QTabWidget()
         self.schedule_tab = PlotTab()
         self.heatmap_tab = PlotTab()
         self.trace_text = QTextEdit()
         self.trace_text.setReadOnly(True)
-        self.trace_text.setFont(QFont("Consolas", 9.5))
-        self.trace_text.setStyleSheet(
-            "background-color: #FFFFFF; color: #0F172A; border: none; padding: 12px; border-radius: 8px;"
-        )
+        self.trace_text.setFont(QFont("Consolas", 10))
+        self.trace_text.setFrameShape(QFrame.NoFrame)
 
-        self.tabs.addTab(self.schedule_tab, "📊  Clinical Schedule")
-        self.tabs.addTab(self.heatmap_tab, "🗺  DP Table Heatmap")
-        self.tabs.addTab(self.trace_text, "📋  Execution Trace")
-        right_layout.addWidget(self.tabs, stretch=1)
+        self.tabs.addTab(self.schedule_tab, "Clinical Schedule")
+        self.tabs.addTab(self.heatmap_tab, "DP Heatmap")
+        self.tabs.addTab(self.trace_text, "Execution Trace")
+        self.tabs.currentChanged.connect(self._render_active_tab)
+        right.addWidget(self.tabs, stretch=1)
 
-        self.statusBar().showMessage("Ready — Radiotherapy Fractionation DP Planner")
+        self.statusBar().showMessage("Ready")
 
-    def _load_preset_into_inputs(self, params):
+    def _load_preset(self, params):
         self.spin_t.setValue(int(params["T"]))
         self.spin_mmax.setValue(int(params["M_max"]))
         self.spin_r.setValue(int(params["R"]))
@@ -681,30 +556,39 @@ class RadiotherapyGUI(QMainWindow):
 
     def _on_preset_changed(self, index):
         if 0 <= index < len(self.presets):
-            self._load_preset_into_inputs(self.presets[index])
+            self._load_preset(self.presets[index])
+            self.run_optimization(action="Preset")
+
+    def _on_greedy_toggled(self):
+        if self.last_state is not None:
+            self.run_optimization(action="Compare")
 
     def _reset_to_benchmark(self):
+        self.preset_combo.blockSignals(True)
         self.preset_combo.setCurrentIndex(0)
-        self._load_preset_into_inputs(get_benchmark_params())
+        self.preset_combo.blockSignals(False)
+        self.chk_greedy.blockSignals(True)
         self.chk_greedy.setChecked(True)
-        self.run_optimization()
+        self.chk_greedy.blockSignals(False)
+        self._load_preset(get_benchmark_params())
+        self.run_optimization(action="Reset")
 
-    def _parse_params_from_ui(self):
-        """Read UI fields into a plain params dict and validate via core.contract.validate_params."""
+    def _parse_params(self):
+        """Read UI fields into a plain params dict and validate."""
         try:
-            doses = [float(x.strip()) for x in self.edit_doses.text().split(",") if x.strip() != ""]
+            doses = [float(x.strip()) for x in self.edit_doses.text().split(",") if x.strip()]
         except ValueError as exc:
             raise ValueError(f"Doses must be comma-separated numbers. ({exc})") from exc
 
         try:
-            tox = [int(x.strip()) for x in self.edit_tox.text().split(",") if x.strip() != ""]
+            tox = [int(x.strip()) for x in self.edit_tox.text().split(",") if x.strip()]
         except ValueError as exc:
-            raise ValueError(f"OAR Toxicity values must be comma-separated integers. ({exc})") from exc
+            raise ValueError(f"OAR Tox must be comma-separated integers. ({exc})") from exc
 
         try:
-            kill = [float(x.strip()) for x in self.edit_kill.text().split(",") if x.strip() != ""]
+            kill = [float(x.strip()) for x in self.edit_kill.text().split(",") if x.strip()]
         except ValueError as exc:
-            raise ValueError(f"Tumor Kill values must be comma-separated numbers. ({exc})") from exc
+            raise ValueError(f"Tumor Kill must be comma-separated numbers. ({exc})") from exc
 
         params = {
             "case_name": self.preset_combo.currentText() or "Custom Case",
@@ -719,135 +603,94 @@ class RadiotherapyGUI(QMainWindow):
         validate_params(params)
         return params
 
-    def run_optimization(self):
-        """Validate inputs, run DP (and optional Greedy), and refresh KPIs, plots, and trace."""
+    def _render_active_tab(self, index):
+        """Lazy plot rendering: draw only the visible tab when needed."""
+        if self.last_state is None or not self.dirty_tabs.get(index, False):
+            return
+
+        params, dp_result, greedy_result = self.last_state
+        if index == 0:
+            self.schedule_tab.show_figure(plot_clinical_schedule(params, dp_result, greedy_result))
+        elif index == 1:
+            fig, is_live = _build_heatmap_figure(params, dp_result)
+            self.heatmap_tab.show_figure(fig, refit=True)
+            self.tabs.setTabText(1, "DP Heatmap" if is_live else "DP Heatmap (Preview)")
+        self.dirty_tabs[index] = False
+
+    def run_optimization(self, action="Run"):
+        """Validate inputs, solve, update stats/trace, and redraw active tab."""
+        t0 = time.perf_counter()
         try:
-            params = self._parse_params_from_ui()
+            params = self._parse_params()
             dp_result, dp_source = _run_dp_solver(params)
-
-            greedy_result = None
-            if self.chk_greedy.isChecked():
-                greedy_result, _ = _run_greedy_solver(params)
-
+            greedy_result = _run_greedy_solver(params) if self.chk_greedy.isChecked() else None
         except ValueError as exc:
-            QMessageBox.critical(self, "Invalid Clinical Parameters", str(exc))
+            QMessageBox.critical(self, "Invalid Parameters", str(exc))
             self.statusBar().showMessage(f"Validation error: {exc}")
             return
 
-        # Update status pill
-        is_mock = "Mock" in dp_source
-        badge_color = PALETTE["amber"] if is_mock else PALETTE["emerald"]
-        self.status_badge.setText(f"●  {dp_source}")
-        self.status_badge.setStyleSheet(
-            f"""
-            background-color: {badge_color};
-            color: #FFFFFF;
-            font-size: 10px;
-            font-weight: bold;
-            padding: 6px 12px;
-            border-radius: 12px;
-            """
-        )
+        self.run_count += 1
+        self.source_lbl.setText(f"Solver: {dp_source}")
 
-        # Update KPI cards
         dp_kill = float(dp_result["max_kill"])
         dp_sched = ", ".join(f"{d:.1f}" for d in dp_result["schedule_gy"])
-        self.kpi_dp.set_metric(f"{dp_kill:.1f}", f"[{dp_sched}] Gy")
+        self.kpi_dp.set_data(f"{dp_kill:.1f}", f"[{dp_sched}] Gy")
 
         max_peak = max(dp_result["peak_tox"]) if dp_result["peak_tox"] else 0
         m_max = params["M_max"]
-        safety_note = "✓ SAFE (≤ M_max)" if max_peak <= m_max else "⚠ EXCEEDS LIMIT!"
-        self.kpi_peak.set_metric(f"{max_peak} / {m_max}", safety_note)
+        self.kpi_peak.set_data(f"{max_peak} / {m_max}", "Within limit" if max_peak <= m_max else "Exceeds limit")
 
         if greedy_result is not None:
             gr_kill = float(greedy_result["max_kill"])
             gr_sched = ", ".join(f"{d:.1f}" for d in greedy_result["schedule_gy"])
             gain = dp_kill - gr_kill
             pct = (gain / gr_kill * 100.0) if gr_kill > 0 else 0.0
-            self.kpi_greedy.set_metric(f"{gr_kill:.1f}", f"[{gr_sched}] Gy")
-            self.kpi_gain.set_metric(f"{gain:+.1f}", f"{pct:+.1f}% vs. Greedy")
+            self.kpi_greedy.set_data(f"{gr_kill:.1f}", f"[{gr_sched}] Gy")
+            self.kpi_gain.set_data(f"{gain:+.1f}", f"{pct:+.1f}% vs Greedy")
         else:
-            self.kpi_greedy.set_metric("N/A", "Comparison off")
-            self.kpi_gain.set_metric("—", "Enable Greedy to compare")
+            self.kpi_greedy.set_data("-", "Off")
+            self.kpi_gain.set_data("-", "")
 
-        # Update Matplotlib Tabs
-        sched_fig = plot_clinical_schedule(params, dp_result, greedy_result)
-        self.schedule_tab.set_figure(sched_fig)
+        # Update plain-text trace
+        lines = [
+            f"Case   : {params['case_name']}",
+            f"Params : T={params['T']}, M_max={params['M_max']}, R={params['R']}, s0={params['s0']}",
+            f"Doses  : {params['doses']}",
+            f"Tox    : {params['tox']}",
+            f"Kill   : {params['kill']}",
+            f"Solver : {dp_source}",
+            "",
+            f"[DP] Total Kill = {dp_kill:.2f} | Schedule = {dp_result['schedule_gy']}",
+        ]
+        for step in dp_result.get("trace_steps", []):
+            lines.append(f"  {step}")
 
-        heatmap_fig, is_live_heatmap = _build_heatmap_figure(params, dp_result)
-        self.heatmap_tab.set_figure(heatmap_fig)
-        if is_live_heatmap:
-            self.tabs.setTabText(1, "🗺  DP Table Heatmap")
-        else:
-            self.tabs.setTabText(1, "🗺  DP Table Heatmap (Preview)")
-
-        # Update Rich HTML Trace Tab
-        self._update_trace_view(params, dp_result, greedy_result, dp_source)
-        self.statusBar().showMessage(
-            f"Solved '{params['case_name']}' ({dp_source})  •  DP Kill = {dp_kill:.1f}  •  Peak Tox = {max_peak}/{m_max}"
-        )
-
-    def _update_trace_view(self, params, dp_result, greedy_result, dp_source):
-        dp_steps_html = "".join(
-            f"<li style='margin:6px 0; color:#1E293B;'><code>{step}</code></li>"
-            for step in dp_result.get("trace_steps", [])
-        )
-        greedy_html = ""
         if greedy_result is not None:
-            gr_steps_html = "".join(
-                f"<li style='margin:6px 0; color:#1E293B;'><code>{step}</code></li>"
-                for step in greedy_result.get("trace_steps", [])
+            lines.append("")
+            lines.append(
+                f"[{greedy_result.get('method_name', 'Greedy')}] "
+                f"Total Kill = {greedy_result['max_kill']:.2f} | Schedule = {greedy_result['schedule_gy']}"
             )
-            diff = dp_result["max_kill"] - greedy_result["max_kill"]
-            greedy_html = f"""
-            <div style="background:#FFFBEB; border-left:4px solid {PALETTE['amber']}; border-radius:6px; padding:12px 14px; margin-top:14px;">
-                <h3 style="margin:0 0 6px 0; color:#B45309;">[2] {greedy_result.get('method_name', 'Greedy')} — Total Kill: {greedy_result['max_kill']:.1f}</h3>
-                <p style="margin:0 0 6px 0; color:#475569;">
-                    <b>Schedule (Gy):</b> {greedy_result['schedule_gy']} &nbsp;|&nbsp;
-                    <b>Dose Indices:</b> {greedy_result['dose_indices']}
-                </p>
-                <ul style="margin:4px 0 0 18px; padding:0;">{gr_steps_html}</ul>
-            </div>
-            <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:6px; padding:10px 14px; margin-top:14px; color:#065F46;">
-                <b>Summary:</b> Dynamic Programming improves total tumor kill by <b>{diff:+.1f}</b> over Greedy
-                while keeping acute OAR toxicity &le; <b>{params['M_max']}</b>.
-            </div>
-            """
+            for step in greedy_result.get("trace_steps", []):
+                lines.append(f"  {step}")
 
-        html = f"""
-        <div style="font-family:'Segoe UI', Arial, sans-serif; color:#0F172A;">
-            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-                <h2 style="margin:0 0 6px 0; color:{PALETTE['navy']};">{params['case_name']}</h2>
-                <p style="margin:0; font-size:12px; color:#475569;">
-                    <b>T</b> = {params['T']} &nbsp;|&nbsp;
-                    <b>M_max</b> = {params['M_max']} &nbsp;|&nbsp;
-                    <b>R</b> = {params['R']} &nbsp;|&nbsp;
-                    <b>s0</b> = {params['s0']} &nbsp;|&nbsp;
-                    <b>Source:</b> {dp_source}
-                </p>
-                <p style="margin:4px 0 0 0; font-size:12px; color:#64748B;">
-                    <b>Doses (Gy):</b> {params['doses']} &nbsp;|&nbsp;
-                    <b>OAR Tox:</b> {params['tox']} &nbsp;|&nbsp;
-                    <b>Tumor Kill:</b> {params['kill']}
-                </p>
-            </div>
-            <div style="background:#EFF6FF; border-left:4px solid {PALETTE['navy']}; border-radius:6px; padding:12px 14px;">
-                <h3 style="margin:0 0 6px 0; color:{PALETTE['navy']};">[1] {dp_result.get('method_name', 'Dynamic Programming')} — Total Kill: {dp_result['max_kill']:.1f}</h3>
-                <p style="margin:0 0 6px 0; color:#475569;">
-                    <b>Schedule (Gy):</b> {dp_result['schedule_gy']} &nbsp;|&nbsp;
-                    <b>Dose Indices:</b> {dp_result['dose_indices']}
-                </p>
-                <ul style="margin:4px 0 0 18px; padding:0;">{dp_steps_html}</ul>
-            </div>
-            {greedy_html}
-        </div>
-        """
-        self.trace_text.setHtml(html)
+        self.trace_text.setPlainText("\n".join(lines))
+
+        # Mark both plots dirty and render only the visible tab for fast clicks
+        self.last_state = (params, dp_result, greedy_result)
+        self.dirty_tabs = {0: True, 1: True}
+        self._render_active_tab(self.tabs.currentIndex())
+
+        ms = (time.perf_counter() - t0) * 1000.0
+        self.statusBar().showMessage(
+            f"{action} #{self.run_count} ({ms:.0f} ms)  |  DP: {dp_kill:.1f}  |  Peak Tox: {max_peak}/{m_max}"
+        )
 
 
 def launch_gui():
-    """Launch the PySide6 dashboard (preset dropdown, T/M_max/R/s0 controls, KPIs, plots, trace)."""
+    """Launch the PySide6 dashboard."""
     app = QApplication.instance() or QApplication(sys.argv)
+    _apply_clean_palette(app)
     window = RadiotherapyGUI()
     window.show()
     sys.exit(app.exec())

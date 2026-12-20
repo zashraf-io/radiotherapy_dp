@@ -1,7 +1,32 @@
-"""Automated clinical, edge-case, and brute-force stress tests (pytest).
+"""Automated clinical, edge-case, validation, and brute-force tests (pytest).
 
-Role 5: Verify DP optimality against brute force (T <= 6) and check all edge/error cases.
+Role 5: Provides an independent recursive brute-force oracle (T <= 6) and verifies
+clinical presets, safety invariants, edge cases, input validation, and DP optimality.
 """
+
+import random
+from typing import Any
+
+import pytest
+
+from core.backtracking import reconstruct_schedule
+from core.constants import EPS
+from core.contract import (
+    compute_next_toxicity,
+    get_benchmark_params,
+    get_mock_dp_result,
+    is_dose_feasible,
+    validate_params,
+)
+from core.dp_solver import compute_dp_tables
+from tests.clinical_presets import get_clinical_presets
+
+MAX_BRUTE_FORCE_T = 6
+
+
+# ---------------------------------------------------------------------------
+# Independent Recursive Brute-Force Oracle (T <= 6)
+# ---------------------------------------------------------------------------
 
 
 def solve_brute_force(params):

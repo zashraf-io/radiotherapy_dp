@@ -25,7 +25,7 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
     case_name = params.get("case_name", "Radiotherapy Schedule")
 
     days = np.arange(1, t_days + 1)
-    day_labels = [f"Day {d}" for d in days]
+    day_labels = [f"Day {d}" if t_days <= 10 else f"D{d}" for d in days]
 
     dp_doses = list(dp_result.get("schedule_gy", []))
     dp_peak = list(dp_result.get("peak_tox", []))
@@ -59,18 +59,18 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
 
     fig.suptitle(
         f"Clinical Schedule — {case_name}",
-        fontsize=12.5,
+        fontsize=12,
         fontweight="bold",
         color=PALETTE["navy"],
-        y=0.97,
+        y=0.965,
     )
     fig.text(
         0.5,
-        0.922,
+        0.915,
         subtitle,
         ha="center",
         va="center",
-        fontsize=9.5,
+        fontsize=9,
         color=PALETTE["muted_gray"],
     )
 
@@ -161,7 +161,13 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
     ax_dose.set_ylim(0, max(1.0, max_dose * 1.28))
     ax_dose.set_ylabel("Daily Dose (Gy)", fontsize=9.5, fontweight="bold", color=PALETTE["text_dark"])
     ax_dose.set_title("Daily Fractionated Dose Schedule", fontsize=10, fontweight="bold", color=PALETTE["text_dark"], loc="left", pad=6)
-    ax_dose.legend(loc="upper right", frameon=True, facecolor="white", edgecolor=PALETTE["slate_grid"], fontsize=8.5)
+    ax_dose.legend(
+        loc="lower right",
+        bbox_to_anchor=(1.0, 1.02),
+        ncol=2,
+        frameon=False,
+        fontsize=8.5,
+    )
     ax_dose.spines["top"].set_visible(False)
     ax_dose.spines["right"].set_visible(False)
     ax_dose.spines["left"].set_color(PALETTE["slate_grid"])
@@ -262,7 +268,7 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
     ax_tox.set_title("Organ-at-Risk (OAR) Acute Toxicity vs. Safety Ceiling", fontsize=10, fontweight="bold", color=PALETTE["text_dark"], loc="left", pad=6)
     ax_tox.legend(
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.21),
+        bbox_to_anchor=(0.5, -0.27),
         frameon=True,
         facecolor="white",
         edgecolor=PALETTE["slate_grid"],
@@ -274,5 +280,5 @@ def plot_clinical_schedule(params, dp_result, greedy_result=None):
     ax_tox.spines["left"].set_color(PALETTE["slate_grid"])
     ax_tox.spines["bottom"].set_color(PALETTE["slate_grid"])
 
-    fig.subplots_adjust(left=0.10, right=0.96, top=0.86, bottom=0.18)
+    fig.subplots_adjust(left=0.09, right=0.97, top=0.83, bottom=0.22)
     return fig

@@ -1,9 +1,11 @@
 """Curated clinical radiotherapy scenarios and boundary presets.
 
-Role 5: Return >= 4 named params dicts (including 3-day benchmark + LQ clinical cases).
+Role 5: Provides 4 validated plain-dict presets (3-day benchmark + 3 LQ clinical cases)
+consumed by both the PySide6 GUI and the pytest verification suite.
 """
 
 from core.contract import get_benchmark_params
+from core.radiobiology import build_lq_dose_tables
 
 
 def get_clinical_presets():
