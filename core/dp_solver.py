@@ -17,5 +17,35 @@ def compute_dp_tables(params):
     - Keep smaller k on ties using `candidate_kill > best_kill + EPS` (ALARA).
     - Return (dp_table, choice_table).
     """
-    # TODO (Member 2): Implement bottom-up DP table filling
-    raise NotImplementedError("TODO (Member 2): Implement compute_dp_tables in core/dp_solver.py")
+    validate_params(params)
+
+    T = params["T"]
+    M_max = params["M_max"]
+    recovery = params["R"]
+    doses = params["doses"]
+    toxicity = params["tox"]
+    kill = params["kill"]
+
+    dp_table = [[0.0] * (M_max + 1) for _ in range(T + 1)]
+    choice_table = [[0] * (M_max + 1) for _ in range(T)]
+
+    for t in range(T - 1, -1, -1):
+        for s in range(M_max + 1):
+            best_kill = float("-inf")
+            best_k = 0
+
+            for k in range(len(doses)):
+                if not is_dose_feasible(s, toxicity[k], M_max):
+                    continue
+
+                next_tox = compute_next_toxicity(s, toxicity[k], recovery)
+                candidate_kill = kill[k] + dp_table[t + 1][next_tox]
+
+                if candidate_kill > best_kill + EPS:
+                    best_kill = candidate_kill
+                    best_k = k
+
+            dp_table[t][s] = best_kill
+            choice_table[t][s] = best_k
+
+    return dp_table, choice_table

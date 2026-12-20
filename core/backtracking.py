@@ -1,106 +1,102 @@
-"""O(T) optimal schedule reconstruction and readable step formatting.
+"""Reconstruct and format an optimal schedule from the DP choice table."""
 
-Role 3: Walk forward from s0 using choice_table and build the result dict.
-"""
-
-from core.contract import compute_next_toxicity
+from core.contract import (
+    compute_next_toxicity,
+    is_dose_feasible,
+    validate_params,
+)
 
 
 def reconstruct_schedule(params, dp_table, choice_table):
-    """Reconstruct the optimal daily regimen from s0 in O(T) time and return a result dict."""
-    T = params.T
+    """Return the optimal schedule by following choices from the initial state."""
+    validate_params(params)
 
-    # --- dose lookup -----------------------------------------------------------
-    # Prefer an explicit dose list (k is an index); otherwise k IS the dose value.
-    doses_list = getattr(params, "doses", None) or getattr(params, "dose_levels", None)
+    T = params["T"]
+    M_max = params["M_max"]
+    doses = params["doses"]
+    toxicity = params["tox"]
+    kill = params["kill"]
 
-    def _dose_of(k):
-        return doses_list[k] if doses_list is not None else k
+    if len(dp_table) != T + 1 or any(len(row) != M_max + 1 for row in dp_table):
+        raise ValueError(
+            f"dp_table must have shape ({T + 1}, {M_max + 1})."
+        )
+    if len(choice_table) != T or any(
+        len(row) != M_max + 1 for row in choice_table
+    ):
+        raise ValueError(
+            f"choice_table must have shape ({T}, {M_max + 1})."
+        )
 
-    # --- initial toxicity ------------------------------------------------------
-    pre_tox = float(getattr(params, "initial_tox", 0.0))
-    tox = pre_tox
-    peak_tox = pre_tox
-
-    # --- walk forward ----------------------------------------------------------
-    s = params.s0
+    state = params["s0"]
+    dose_indices = []
+    schedule_gy = []
+    pre_tox = []
+    peak_tox = []
+    post_tox = []
     trace_steps = []
-    schedule = []
-    choices = []
 
     for t in range(T):
-        k = choice_table[t][s]
-        dose = _dose_of(k)
+        k = choice_table[t][state]
+        if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k < len(doses):
+            raise ValueError(
+                f"choice_table[{t}][{state}] must be a valid dose index."
+            )
 
-        # Single-fraction toxicity update via the shared contract.
-        # Assumes: compute_next_toxicity(params, current_tox, dose) -> next_tox
-        tox = compute_next_toxicity(params, tox, dose)
-        if tox > peak_tox:
-            peak_tox = tox
+        added_tox = toxicity[k]
+        if not is_dose_feasible(state, added_tox, M_max):
+            raise ValueError(
+                f"choice_table[{t}][{state}] selects an infeasible dose."
+            )
 
-        trace_steps.append({
-            "t": t,
-            "state": s,                              # pre-session
-            "k": k,
-            "dose": dose,
-            "peak_tox": s + tox_added,               # acute peak = s + Tox[k]
-            "post_tox": tox,                         # after repair
-        })
-        schedule.append(dose)
-        choices.append(k)
+        dose_gy = doses[k]
+        dose_kill = kill[k]
+        day_peak = state + added_tox
+        next_state = compute_next_toxicity(state, added_tox, params["R"])
 
-        s = s + dose  # <<< state transition (cumulative dose)
-
-    # --- optimal value from the DP table --------------------------------------
-    total_kill = None
-    try:
-        total_kill = dp_table[0][params.s0]
-    except (TypeError, IndexError, KeyError):
-        try:
-            total_kill = dp_table[0].get(params.s0)
-        except Exception:
-            total_kill = None
+        dose_indices.append(k)
+        schedule_gy.append(dose_gy)
+        pre_tox.append(state)
+        peak_tox.append(day_peak)
+        post_tox.append(next_state)
+        trace_steps.append(
+            f"Session {t + 1} (t={t}): start_tox={state} -> "
+            f"pick idx={k} ({dose_gy:.1f} Gy, +{added_tox} tox, "
+            f"+{dose_kill:.1f} kill) -> peak={day_peak} <= {M_max} -> "
+            f"recover -{params['R']} -> next={next_state}"
+        )
+        state = next_state
 
     return {
-        "schedule": schedule,
-        "choices": choices,
-        "total_kill": total_kill,
+        "method_name": "Dynamic Programming",
+        "max_kill": float(dp_table[0][params["s0"]]),
+        "dose_indices": dose_indices,
+        "schedule_gy": schedule_gy,
         "pre_tox": pre_tox,
         "peak_tox": peak_tox,
-        "post_tox": tox,
+        "post_tox": post_tox,
         "trace_steps": trace_steps,
-        "final_state": s,
-        "T": T,
+        "dp_table": dp_table,
+        "choice_table": choice_table,
     }
 
 
 def format_trace(result):
-    """Return a clean multi-line string showing the backtracked schedule and total tumor kill."""
-    schedule = result["schedule"]
+    """Format a standard result dictionary as a readable schedule trace."""
+    schedule = result["schedule_gy"]
     trace_steps = result["trace_steps"]
 
-    total_dose = sum(schedule)
-    total_kill = result["total_kill"]
-
-    lines = []
-    lines.append("Optimal Radiotherapy Fractionation - Backtracked Schedule")
-    lines.append("=" * 58)
-    lines.append(f"Fractions (T) : {len(schedule)}")
-    lines.append(f"Total dose    : {total_dose}")
-    lines.append(
-        "Total kill    : "
-        + (f"{total_kill:.4f}" if total_kill is not None else "n/a")
-    )
-    lines.append(f"Pre-tox       : {result['pre_tox']:.3f}")
-    lines.append(f"Peak tox      : {result['peak_tox']:.3f}")
-    lines.append(f"Post-tox      : {result['post_tox']:.3f}")
-    lines.append("-" * 58)
-    lines.append(f"{'t':>3} | {'state':>6} | {'k':>3} | {'dose':>6} | {'tox':>7}")
-    lines.append("-" * 58)
-    for step in trace_steps:
-        lines.append(
-            f"{step['t']:>3} | {step['state']:>6} | {step['k']:>3} | "
-            f"{step['dose']:>6} | {step['tox']:>7.3f}"
-        )
+    lines = [
+        "Optimal Radiotherapy Fractionation - Backtracked Schedule",
+        "=" * 58,
+        f"Fractions (T) : {len(schedule)}",
+        f"Total dose    : {sum(schedule):.1f} Gy",
+        f"Total kill    : {result['max_kill']:.4f}",
+        f"Pre-tox       : {result['pre_tox']}",
+        f"Peak tox      : {result['peak_tox']}",
+        f"Post-tox      : {result['post_tox']}",
+        "-" * 58,
+    ]
+    lines.extend(trace_steps)
     lines.append("=" * 58)
     return "\n".join(lines)
