@@ -232,7 +232,9 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 \section{Backtracking, Correctness, and Complexity}
 
 \subsection{Schedule Reconstruction (Backtracking)}
-\membertodo{Member 3 --- Sec.~III-A}{Explain the forward $O(T)$ reconstruction pass starting from $s = s_0$: reading $k_t^* = \text{choice}[t][s]$, logging pre-session, acute peak, and post-recovery toxicity, and advancing $s \leftarrow \max(0, s + \text{Tox}[k_t^*] - R)$. Reference Fig.~\ref{fig:dp_heatmap}.}
+Once \texttt{choice\_table} is populated, the optimal regimen is recovered in a single forward pass starting from $s = s_0$. At session $t \in \{0, \dots, T-1\}$, the algorithm reads $k_t^* = \text{choice}[t][s]$, computes the acute peak toxicity $\text{peak}_t = s + \text{Tox}[k_t^*]$, confirms feasibility $\text{peak}_t \le M_{\max}$, and advances the state via the clamped repair rule $s \leftarrow \max(0,\; \text{peak}_t - R)$. Each step is appended to \texttt{trace\_steps} so the reconstructed schedule (dose sequence, per-session pre/peak/post toxicity, and total kill) is directly printable for both the GUI execution-trace tab and the report.
+
+Applied to the 3-day benchmark (Table~\ref{tab:dp_benchmark}), the walk begins at $(t, s) = (0, 0)$ and reads $\text{choice}[0][0] = 1$ (i.e.\ $d = 1.0\text{ Gy}$), giving $\text{peak} = 0 + 3 = 3 \le 5$ and $s_1 = \max(0, 3 - 2) = 1$. From $(1, 1)$ it reads $\text{choice}[1][1] = 1$, giving $\text{peak} = 1 + 3 = 4$ and $s_2 = 2$. From $(2, 2)$ it reads $\text{choice}[2][2] = 1$, giving $\text{peak} = 2 + 3 = 5 = M_{\max}$ and $s_3 = 3$. The reconstructed schedule is therefore $[1.0, 1.0, 1.0]\text{ Gy}$ with cumulative kill $11 + 11 + 11 = 33.0$ and peak OAR toxicity $5/5$ — matching the DP value $DP[0][0] = 33.0$ exactly. Fig.~\ref{fig:dp_heatmap} overlays these four states as a directed arrow path on the heatmap, and this same trace is what the GUI renders line-by-line under the \textit{Execution Trace} tab.
 
 \begin{figure}[!htbp]
   \centering
@@ -242,10 +244,26 @@ where $s' = \max(0,\, s + \text{Tox}[k] - R)$. Ties within $\varepsilon = 10^{-9
 \end{figure}
 
 \subsection{Correctness Argument (Optimal Substructure)}
-\membertodo{Member 3 --- Sec.~III-B}{Provide a concise induction / cut-and-paste proof~\cite{clrs2022}: (1) Base case $t=T$ holds trivially; (2) Inductive step assumes $DP[t+1][s']$ is optimal for all $s' \in [0, M_{\max}]$ and shows that maximizing $\text{Kill}[k] + DP[t+1][s_{\text{next}}(s,k)]$ over all feasible $k$ yields the global optimum at $(t, s)$ because future feasibility depends only on the Markov toxicity state $s_{\text{next}}$.}
+\begin{quote}
+\textit{Claim.} For every $(t, s) \in \{0, \dots, T\} \times \{0, \dots, M_{\max}\}$, $DP[t][s]$ equals the maximum cumulative kill achievable from session $t$ through $T-1$ starting from pre-session toxicity $s$. The pointer table \texttt{choice} recovers the corresponding optimal dose sequence in $O(T)$ time.
+\end{quote}
+
+\noindent\textit{Proof (induction on remaining horizon $h = T - t$).}
+
+\noindent\textbf{Base case ($h = 0$, i.e.\ $t = T$).} No sessions remain, so the only feasible schedule is the empty one and both sides equal $0$, matching $DP[T][s] = 0$.
+
+\noindent\textbf{Inductive step.} Assume $DP[t+1][s']$ is optimal for every $s' \in \{0, \dots, M_{\max}\}$. Fix $(t, s)$ and let $k^*$ attain the maximum in the recurrence, so $DP[t][s] = \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)]$ where $s_{\text{next}}(s, k) = \max(0,\, s + \text{Tox}[k] - R)$. Consider any feasible schedule from $(t, s)$ whose first action is some $k$ satisfying $s + \text{Tox}[k] \le M_{\max}$. Its total kill equals $\text{Kill}[k]$ plus the kill of the suffix starting from $(t+1, s_{\text{next}}(s, k))$. By the inductive hypothesis that suffix contributes at most $DP[t+1][s_{\text{next}}(s, k)]$, so the whole schedule yields at most $\text{Kill}[k] + DP[t+1][s_{\text{next}}(s, k)] \le \text{Kill}[k^*] + DP[t+1][s_{\text{next}}(s, k^*)] = DP[t][s]$. Equality is attained by playing $k^*$ first and then following the optimal suffix. This is the standard optimal-substructure / cut-and-paste argument~\cite{clrs2022}: because future feasibility depends on the past only through the Markov state $s_{\text{next}}$, no history-dependent strategy can beat the DP value. $\blacksquare$
+
+\noindent\textit{Reconstruction correctness.} Since $\text{choice}[t][s]$ stores an argmax $k^*$ of the recurrence at every $(t, s)$, the forward walk visits exactly the actions of an optimal schedule by induction on $t$. Hence its cumulative kill equals $DP[0][s_0]$ and its peak toxicity never exceeds $M_{\max}$, because each stored action was filtered by $s + \text{Tox}[k] \le M_{\max}$.
 
 \subsection{Time and Space Complexity Analysis}
-\membertodo{Member 3 --- Sec.~III-C}{Derive exact bounds: filling $(T+1)(M_{\max}+1)$ states with $|\mathcal{D}|$ dose checks per state requires $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time (pseudo-polynomial vs.\ exponential $O(|\mathcal{D}|^T)$ brute force). Backtracking takes $\Theta(T)$ time. Storing \texttt{dp\_table} and \texttt{choice\_table} requires $\Theta(T \cdot M_{\max})$ space.}
+Let $S = M_{\max} + 1$ be the number of toxicity states and $K = |\mathcal{D}|$ the number of dose options.
+
+\noindent\textit{DP fill.} The table has $T \cdot S$ interior states plus one terminal row. Each interior state maximizes over at most $K$ dose options, so the fill costs $\Theta(T \cdot S \cdot K) = \Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time — pseudo-polynomial in $M_{\max}$, and dramatically smaller than the exponential $O(K^T)$ exhaustive search it replaces (e.g.\ $5^{15} \approx 3 \times 10^{10}$ paths for a typical 15-session plan). Space is $\Theta(T \cdot M_{\max})$ for the two tables (\texttt{dp\_table} and \texttt{choice\_table}); rolling two rows would reduce the value table alone to $\Theta(M_{\max})$ but would lose backtracking.
+
+\noindent\textit{Backtracking.} The forward reconstruction performs exactly $T$ indexed reads into \texttt{choice\_table} and $T$ state updates, costing $\Theta(T)$ time and $\Theta(T)$ space for the returned schedule and \texttt{trace\_steps}.
+
+\noindent\textit{End-to-end planner.} Combining both phases, \texttt{run\_planner} runs in $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time and $\Theta(T \cdot M_{\max})$ space — comfortably interactive on the benchmark grids used throughout the report ($T \le 30$, $M_{\max} \le 30$, $|\mathcal{D}| \le 6$).
 
 % ============================================================================
 % SECTION IV -- MEMBER 4
