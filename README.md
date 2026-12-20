@@ -42,6 +42,10 @@ radiotherapy_dp/
 └── ROLES.md                             # Internal 6-member unit-topic playbook
 ```
 
+## Desktop GUI Preview
+
+![PySide6 Desktop GUI Dashboard](figures_out/gui_screenshot.png)
+
 ## Quick Start
 
 Run all commands from the repository root:
