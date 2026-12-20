@@ -40,10 +40,11 @@ def reconstruct_schedule(params, dp_table, choice_table):
 
         trace_steps.append({
             "t": t,
-            "state": s,
+            "state": s,                              # pre-session
             "k": k,
             "dose": dose,
-            "tox": tox,
+            "peak_tox": s + tox_added,               # acute peak = s + Tox[k]
+            "post_tox": tox,                         # after repair
         })
         schedule.append(dose)
         choices.append(k)
