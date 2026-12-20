@@ -134,8 +134,11 @@ class PlotTab(QWidget):
             self.vbox.addWidget(self.toolbar)
             self.vbox.addWidget(self.canvas)
         else:
-            w_px = self.canvas.width()
-            h_px = self.canvas.height()
+            dpr = self.canvas.device_pixel_ratio
+            if hasattr(fig, "_original_dpi"):
+                fig._set_dpi(fig._original_dpi * dpr, forward=False)
+            w_px = self.canvas.width() * dpr
+            h_px = self.canvas.height() * dpr
             if w_px > 100 and h_px > 100:
                 fig.set_size_inches(w_px / fig.dpi, h_px / fig.dpi, forward=False)
             self.canvas.figure = fig
