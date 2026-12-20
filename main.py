@@ -1,8 +1,8 @@
 """Single entry point for the Radiotherapy Fractionation DP Planner.
 
 Usage:
-    python main.py          # Run live 3-day DP + Greedy demo
-    python main.py gui      # Launch PySide6 desktop GUI
+    python main.py          # Launch PySide6 desktop GUI (default)
+    python main.py demo     # Run live 3-day DP + Greedy demo
     python main.py sweep    # Run parameter sensitivity sweeps
 """
 
@@ -37,12 +37,12 @@ def run_demo():
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1].lower() if len(sys.argv) > 1 else "demo"
-    if mode == "gui":
-        from ui.gui_app import launch_gui
-        launch_gui()
+    mode = sys.argv[1].lower() if len(sys.argv) > 1 else "gui"
+    if mode == "demo":
+        run_demo()
     elif mode == "sweep":
         from experiments.parameter_sweeps import run_all_sweeps
         run_all_sweeps()
     else:
-        run_demo()
+        from ui.gui_app import launch_gui
+        launch_gui()
