@@ -10,13 +10,31 @@ Higher daily radiation fractions ($d_t$ in $\text{Gy}$) increase non-linear tumo
 * **Base Case:** $DP[T][s] = 0$ for all $s \in \{0,\dots,M_{\max}\}$.
 * **Recurrence ($t = T - 1$ down to $0$):**
 
-$$DP[t][s] = \max_{k:\; s + \text{Tox}[k] \le M_{\max}} \Bigl(\text{Kill}[k] + DP\bigl[t + 1\bigr]\bigl[\max(0,\; s + \text{Tox}[k] - R)\bigr]\Bigr)$$
+$$
+DP[t][s] = \max_{k \text{ s.t. } s + \text{Tox}[k] \le M_{\max}} \Bigl(\text{Kill}[k] + DP\bigl[t + 1\bigr]\bigl[\max(0, s + \text{Tox}[k] - R)\bigr]\Bigr)
+$$
 
 * **Complexity:** $\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$ time and $\Theta(T \cdot M_{\max})$ space; $\Theta(T)$ schedule backtracking.
 
 ## Desktop GUI Preview
 
-![PySide6 Desktop GUI Dashboard](figures_out/gui_screenshot.png)
+### 1. 3-Day Benchmark — Clinical Schedule (DP `33.0` vs. Greedy `30.0`, `+10.0%`)
+![PySide6 Desktop GUI — 3-Day Benchmark Clinical Schedule](figures_out/gui_screenshot.png)
+
+### 2. 3-Day Benchmark — Bottom-Up 4×6 DP Table & Backtracking Path
+![PySide6 Desktop GUI — 4x6 DP Heatmap and Optimal Path](figures_out/gui_heatmap.png)
+
+### 3. 15-Day Spinal Cord OAR (LQ Protocol) — Clinical Schedule (DP `28.2` vs. Greedy `27.5`)
+![PySide6 Desktop GUI — 15-Day Spinal Cord OAR Clinical Schedule](figures_out/gui_spinal_cord.png)
+
+## Parameter Sensitivity & Runtime Scaling
+
+| Overnight Recovery Sweep ($R = 0 \dots 5$) | Toxicity Ceiling Sweep ($M_{\max} = 3 \dots 14$) |
+| :---: | :---: |
+| ![Recovery Sweep](figures_out/sweep_recovery.png) | ![Ceiling Sweep](figures_out/sweep_mmax.png) |
+
+### Empirical Runtime Scaling ($\Theta(T \cdot M_{\max} \cdot |\mathcal{D}|)$)
+![Empirical DP Runtime Scaling](figures_out/runtime_scaling.png)
 
 ## Project Structure
 
@@ -39,8 +57,13 @@ radiotherapy_dp/
 │   └── test_fractionation.py            # 55 pytest unit, edge, validation & brute-force tests
 ├── experiments/                         # Parameter sensitivity sweeps & runtime scaling
 │   └── parameter_sweeps.py              # Recovery (R), ceiling (M_max) & runtime sweeps
-├── figures_out/                         # Generated charts & GUI preview image
-│   └── gui_screenshot.png               # Desktop GUI preview
+├── figures_out/                         # Curated GUI previews & parameter sweep plots
+│   ├── gui_screenshot.png               # 3-Day Benchmark GUI schedule view
+│   ├── gui_heatmap.png                  # 3-Day Benchmark 4x6 DP heatmap view
+│   ├── gui_spinal_cord.png              # 15-Day Spinal Cord OAR GUI view
+│   ├── sweep_recovery.png               # DP vs. Greedy across recovery R
+│   ├── sweep_mmax.png                   # DP vs. Greedy across toxicity ceiling M_max
+│   └── runtime_scaling.png              # Empirical DP runtime scaling vs. T * M_max
 ├── documentation/                       # IEEE 2-column LaTeX report & compiled PDF
 │   ├── radiotherapy_dp_report.tex
 │   └── radiotherapy_dp_report.pdf
